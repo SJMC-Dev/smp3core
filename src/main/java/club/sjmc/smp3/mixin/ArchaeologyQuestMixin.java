@@ -6,9 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import club.sjmc.smp3.daily.DailyQuestEvents;
-import club.sjmc.smp3.daily.QuestDefinition;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -28,12 +26,8 @@ public abstract class ArchaeologyQuestMixin {
 	smp3$extracted(ServerLevel level, Entity entity, Operation<Boolean> original, ServerLevel ignored,
 	               LivingEntity actor, ItemStack tool) {
 		boolean spawned = original.call(level, entity);
-		if (spawned && actor instanceof ServerPlayer player && entity instanceof ItemEntity drop) {
-			var facts = DailyQuestEvents.context(player, level, ((BrushableBlockEntity)(Object)this).getBlockPos());
-			DailyQuestEvents.target(facts, "item", BuiltInRegistries.ITEM.wrapAsHolder(drop.getItem().getItem()));
-			DailyQuestEvents.emit(player,
-			                      new QuestDefinition.Event("archaeology_completed", facts, drop.getItem().getCount()));
-		}
+		if (spawned && actor instanceof ServerPlayer player && entity instanceof ItemEntity drop)
+			DailyQuestEvents.archaeology(player, ((BrushableBlockEntity)(Object)this).getBlockPos(), drop.getItem());
 		return spawned;
 	}
 }

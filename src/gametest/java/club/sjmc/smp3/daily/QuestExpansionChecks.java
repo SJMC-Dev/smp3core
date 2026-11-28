@@ -1,5 +1,6 @@
 package club.sjmc.smp3.daily;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -15,7 +16,11 @@ import club.sjmc.smp3.item.RewardBundle;
 
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ConversionParams;
@@ -27,6 +32,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.InteractionResult;
 import club.sjmc.smp3.block.NetherReactorCoreBlock;
@@ -37,7 +48,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.network.CommonListenerCookie;
 
 final class QuestExpansionChecks {
-	static void run(GameTestHelper test, ServerPlayer player) {
+	static void run(GameTestHelper test, ServerPlayer player) throws ReflectiveOperationException {
 		var level = player.level();
 		var hook = new FishingHook(EntityTypes.FISHING_BOBBER, level);
 		var rod = new ItemStack(Items.FISHING_ROD);
@@ -99,8 +110,27 @@ final class QuestExpansionChecks {
 			level.getServer().getPlayerList().remove(nearer);
 			channel.finishAndReleaseAll();
 		}
+		archaeology(test, player);
+		craftingTweaks(test, player);
 		var core = test.absolutePos(new BlockPos(2, 4, 2));
 		var reactor = Smp3Blocks.NETHER_REACTOR_CORE;
+		var pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+		var silkPickaxe = pickaxe.copy();
+		silkPickaxe.enchant(
+		    player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), 1);
+		for (int phase = 0; phase <= 2; phase++) {
+			var state = reactor.defaultBlockState().setValue(NetherReactorCoreBlock.PHASE, phase);
+			var drops = Block.getDrops(state, level, core, null, player, pickaxe);
+			test.assertTrue(
+			    drops.size() == 2 &&
+			        drops.stream().filter(s -> s.is(Items.IRON_INGOT)).mapToInt(ItemStack::getCount).sum() == 6 &&
+			        drops.stream().filter(s -> s.is(Items.DIAMOND)).mapToInt(ItemStack::getCount).sum() == 3,
+			    "Reactor material drops changed");
+			drops = Block.getDrops(state, level, core, null, player, silkPickaxe);
+			test.assertTrue(drops.size() == 1 && drops.getFirst().is(reactor.asItem()) &&
+			                    drops.getFirst().getCount() == 1 && drops.getFirst().getComponentsPatch().isEmpty(),
+			                "Silk Touch must return one plain core without materials or saved phase");
+		}
 		level.setBlockAndUpdate(core, reactor.defaultBlockState());
 		test.assertTrue(QuestStructures.activate(player, core) == InteractionResult.PASS,
 		                "Reactor activated without an active quest");
@@ -196,6 +226,76 @@ final class QuestExpansionChecks {
 		int remaining = ItemDelivery.pendingEffects(player).stream().mapToInt(e -> e.get("count").getAsInt()).sum();
 		test.assertTrue(delivered <= 16 && remaining + delivered == 64 && remaining > 0,
 		                "Repeated delivery bypassed the tick budget or lost a deferred reward");
+	}
+	private static void archaeology(GameTestHelper test, ServerPlayer player) throws ReflectiveOperationException {
+		var level = player.level();
+		var brush = new ItemStack(Items.BRUSH);
+		player.setItemSlot(EquipmentSlot.MAINHAND, brush);
+		var blocks = new ArrayList<Block>(List.of(Blocks.SUSPICIOUS_SAND));
+		if (FabricLoader.getInstance().isModLoaded("lootr"))
+			blocks.add(BuiltInRegistries.BLOCK.getValue(Identifier.parse("lootr:suspicious_sand")));
+		var table = ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("smp3-tests:archaeology"));
+		for (var block : blocks) {
+			var task = watch(player, "archaeology_completed", "{\"item\":\"#minecraft:beacon_payment_items\"}");
+			for (boolean empty : new boolean[] {false, true}) {
+				var pos = test.absolutePos(new BlockPos(1, 4, 1));
+				level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+				level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(pos, block.defaultBlockState());
+				var entity = level.getBlockEntity(pos);
+				var loot =
+				    empty ? ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("smp3-tests:empty_archaeology"))
+					      : table;
+				if (entity instanceof BrushableBlockEntity vanilla)
+					vanilla.setLootTable(loot, 1);
+				else
+					entity.getClass()
+					    .getMethod("setLootTableInternal", ResourceKey.class, long.class)
+					    .invoke(entity, loot, 1L);
+				int before = task.progress();
+				for (int i = 0; i < 20; i++) {
+					long time = level.getGameTime() + i * 10L;
+					if (entity instanceof BrushableBlockEntity vanilla)
+						vanilla.brush(time, level, player, Direction.UP, brush);
+					else
+						entity.getClass()
+						    .getMethod("IBrushable$brush", long.class, Player.class, Direction.class)
+						    .invoke(entity, time, player, Direction.UP);
+					test.assertTrue(task.progress() == before + (!empty && i >= 9 ? 3 : 0),
+					                "Archaeology must count actual loot once, only after completed brushing: " + block);
+				}
+			}
+		}
+	}
+	private static void craftingTweaks(GameTestHelper test, ServerPlayer player) throws ReflectiveOperationException {
+		if (!FabricLoader.getInstance().isModLoaded("craftingtweaks"))
+			return;
+		var type = Class.forName("net.blay09.mods.craftingtweaks.CompressType");
+		var message = Class.forName("net.blay09.mods.craftingtweaks.network.CompressMessage");
+		var previousMenu = player.containerMenu;
+		player.containerMenu = new CraftingMenu(0, player.getInventory(),
+		                                        ContainerLevelAccess.create(player.level(), player.blockPosition()));
+		try {
+			for (boolean compress : new boolean[] {true, false}) {
+				var input = compress ? Items.DIAMOND : Items.DIAMOND_BLOCK;
+				var output = compress ? Items.DIAMOND_BLOCK : Items.DIAMOND;
+				int amount = compress ? 2 : 18;
+				player.getInventory().clearContent();
+				player.getInventory().setItem(9, new ItemStack(input, compress ? 18 : 2));
+				var task =
+				    watch(player, "item_crafted",
+					      "{\"source\":\"crafting\",\"item\":\"" + BuiltInRegistries.ITEM.getKey(output) + "\"}");
+				var operation = type.getField(compress ? "COMPRESS_STACK" : "DECOMPRESS_STACK").get(null);
+				var request = message.getConstructor(int.class, type).newInstance(10, operation);
+				message.getMethod("handle", ServerPlayer.class, message).invoke(null, player, request);
+				test.assertTrue(task.progress() == amount && player.getInventory().countItem(output) == amount,
+				                "Crafting Tweaks output or quest count differs: " + operation);
+				message.getMethod("handle", ServerPlayer.class, message).invoke(null, player, request);
+				test.assertTrue(task.progress() == amount, "Empty Crafting Tweaks operation advanced progress");
+			}
+		} finally {
+			player.containerMenu = previousMenu;
+		}
 	}
 	private static QuestDay.Assignment watch(ServerPlayer player, String event, String filters) {
 		var goal = new QuestDefinition.Goal("Event", event, null, JsonParser.parseString(filters).getAsJsonObject(),

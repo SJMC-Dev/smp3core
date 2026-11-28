@@ -136,6 +136,12 @@ public final class DailyQuestEvents {
 			: "junk";
 	}
 
+	public static void archaeology(ServerPlayer player, BlockPos pos, ItemStack result) {
+		var facts = context(player, player.level(), pos);
+		target(facts, "item", BuiltInRegistries.ITEM.wrapAsHolder(result.getItem()));
+		emit(player, new QuestDefinition.Event(QuestEventType.ARCHAEOLOGY_COMPLETED.id(), facts, result.getCount()));
+	}
+
 	public static void crafted(ServerPlayer player, ItemStack result, int amount, String source) {
 		crafted(player, result, amount, source, ItemStack.EMPTY);
 	}
