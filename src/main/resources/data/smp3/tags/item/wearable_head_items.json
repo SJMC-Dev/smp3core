@@ -1,0 +1,14 @@
+{
+  "values": [
+    "minecraft:end_rod",
+    "minecraft:spyglass",
+    "minecraft:cod",
+    "minecraft:bone",
+    "minecraft:lead",
+    "minecraft:feather",
+    "minecraft:shelf_mushroom",
+    "#minecraft:lightning_rods",
+    "#minecraft:banners",
+    "#minecraft:fence_gates"
+  ]
+}

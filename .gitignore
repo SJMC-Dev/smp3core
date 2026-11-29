@@ -55,6 +55,7 @@ FIXME
 docs/stage*
 *.session
 
+live_root/
 
 
 

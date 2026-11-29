@@ -28,21 +28,6 @@ Minecraft 26.3 / Fabric Loader 0.19.5 / Java 25 SMP3 核心模组，提供商店
 - [x] Gacha 合入
 
 
-
-## 界面结构
-
-游戏内界面由客户端 `src/client/java/club/sjmc/smp3/ui` 提供：`MenuScreen` 以标签页承载公告、签到、任务、商店、称号，HUD 与显示设置分别位于 `hud` 与 `screen`。
-
-服务端 `src/main/java/club/sjmc/smp3/*/ui` 只保留三类内容：
-
-- 数据与命令：`*View` 组装并下发 payload，`*Command` 提供管理员或玩家命令。
-- 旧客户端回退 GUI：`SignGui`、`DailyQuestGui`（含 `QuestDetailsGui`、`QuestRewardsGui`）与 Fuji 称号菜单，仅在客户端不支持对应 payload 时使用；最低客户端版本提升后删除。
-- 物品右键 GUI：`PackGui`、`EnchantBookGui` 有意保留在服务端，不迁移到菜单。
-
-玩家入口为 `/smp3 menu`、登录公告与 HUD 通知条。以下旧入口已移除：`/dailyquests`、`/info`、`/smp3 sign`、`/smp3 shop <player>`；命令与配置以 Wiki 为准。
-
-`GachaCommand` 属于管理员命令而非界面代码，随抽奖功能保留。
-
 ## 构建与测试
 
 ```bash
@@ -52,7 +37,7 @@ Minecraft 26.3 / Fabric Loader 0.19.5 / Java 25 SMP3 核心模组，提供商店
 ./gradlew runClientGameTest
 ```
 
-`build` 包含规则验证与 Fabric 服务端 GameTest。客户端 GameTest 在图形会话中单独运行。产物为 `build/libs/smp3-1.0.0.jar`。
+`build` 包含规则验证与 Fabric 服务端 GameTest。客户端 GameTest 在图形会话中单独运行。产物为 `build/libs/smp3-*.jar`。
 
 Java 格式配置为 `.clang-format`，使用 clang-format 23；执行 `./gradlew checkJavaFormat` 检查，使用 `clang-format -i <文件>` 格式化编辑过的 Java 文件。
 
