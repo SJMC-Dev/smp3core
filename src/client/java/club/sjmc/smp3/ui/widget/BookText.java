@@ -9,7 +9,9 @@ import club.sjmc.smp3.ui.themes.PaperStyle;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -22,6 +24,7 @@ public final class BookText {
 
 	public static Layout layout(NoticePayloads.Body body, Font font, int width) {
 		var result = new ArrayList<Line>();
+		var plain = new StringBuilder();
 		int top = 0;
 		for (String line : body.text().split("\n", -1)) {
 			float scale = TEXT_SCALE;
@@ -48,31 +51,77 @@ public final class BookText {
 					text.withStyle(style -> style.withBold(true).withColor(0x6B4326));
 			}
 			int height = (int)Math.ceil(14 * scale);
+			String paragraph = text.getString();
+			if (!result.isEmpty())
+				plain.append('\n');
+			int paragraphStart = plain.length(), offset = 0;
+			plain.append(paragraph.replace('\u00A0', ' '));
 			var wrapped =
-			    line.isEmpty() ? List.of(FormattedCharSequence.EMPTY) : font.split(text, (int)(width / scale));
+			    line.isEmpty() ? List.of(FormattedText.EMPTY) : font.splitIgnoringLanguage(text, (int)(width / scale));
 			for (var part : wrapped) {
-				result.add(new Line(part, top, scale));
+				String value = part.getString();
+				offset = paragraph.indexOf(value, offset);
+				var visual = Language.getInstance().getVisualOrder(part);
+				float[] positions = new float[value.codePointCount(0, value.length()) + 1];
+				int[] glyph = {0};
+				visual.accept((index, style, codePoint) -> {
+					int i = glyph[0]++;
+					positions[i + 1] = positions[i] + font.getSplitter().stringWidth(
+					                                      FormattedCharSequence.codepoint(codePoint, style));
+					return true;
+				});
+				result.add(new Line(visual, top, scale, paragraphStart + offset, value, positions));
+				offset += value.length();
 				top += height;
 			}
 		}
-		return new Layout(List.copyOf(result), top);
+		return new Layout(List.copyOf(result), top, plain.toString());
 	}
 
-	public record Line(FormattedCharSequence text, int top, float scale) {}
+	public record Line(FormattedCharSequence text, int top, float scale, int start, String value, float[] positions) {
+		int indexAt(double x) {
+			int glyph = 0;
+			while (glyph + 1 < positions.length && x / scale >= (positions[glyph] + positions[glyph + 1]) / 2)
+				glyph++;
+			return start + value.offsetByCodePoints(0, glyph);
+		}
 
-	public record Layout(List<Line> lines, int height) {
-		public static final Layout EMPTY = new Layout(List.of(), 0);
+		int xAt(int offset) {
+			return Math.round(positions[value.codePointCount(0, Math.clamp(offset - start, 0, value.length()))]);
+		}
+	}
+
+	public record Layout(List<Line> lines, int height, String plainText) {
+		public static final Layout EMPTY = new Layout(List.of(), 0, "");
 
 		public void render(GuiGraphicsExtractor graphics, Font font, int left, int top, int bottom, int scroll) {
+			render(graphics, font, left, top, bottom, scroll, 0, 0);
+		}
+
+		private int lineAt(double y) {
 			int low = 0, high = lines.size();
 			while (low < high) {
 				int mid = (low + high) >>> 1;
-				if (lines.get(mid).top() < scroll)
+				if (lines.get(mid).top() <= y)
 					low = mid + 1;
 				else
 					high = mid;
 			}
-			for (int i = Math.max(0, low - 1); i < lines.size(); i++) {
+			return Math.max(0, low - 1);
+		}
+
+		public int indexAt(double x, double y) {
+			if (lines.isEmpty() || y < 0)
+				return 0;
+			if (y >= height)
+				return plainText.length();
+			return lines.get(lineAt(y)).indexAt(x);
+		}
+
+		public void render(GuiGraphicsExtractor graphics, Font font, int left, int top, int bottom, int scroll,
+		                   int anchor, int caret) {
+			int start = Math.min(anchor, caret), end = Math.max(anchor, caret);
+			for (int i = lineAt(scroll); i < lines.size(); i++) {
 				var line = lines.get(i);
 				int y = top + line.top() - scroll;
 				if (y >= bottom)
@@ -80,6 +129,8 @@ public final class BookText {
 				graphics.pose().pushMatrix();
 				graphics.pose().translate(left, y);
 				graphics.pose().scale(line.scale(), line.scale());
+				if (start < end && start < line.start() + line.value().length() && end > line.start())
+					graphics.fill(line.xAt(start), -1, line.xAt(end), font.lineHeight + 1, 0x667F9DB3);
 				graphics.text(font, line.text(), 0, 0, PaperStyle.INK, false);
 				graphics.pose().popMatrix();
 			}

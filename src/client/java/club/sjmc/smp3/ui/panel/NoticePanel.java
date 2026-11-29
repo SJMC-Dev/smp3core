@@ -1,6 +1,7 @@
 package club.sjmc.smp3.ui.panel;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -35,6 +36,8 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 	private NoticePayloads.Body renderedBody;
 	private int renderedWidth;
 	private BookText.Layout textLayout = BookText.Layout.EMPTY;
+	private int selectionAnchor, selectionCaret;
+	private boolean selecting;
 	private List<Integer> entries = List.of();
 	private PaperButton acknowledge;
 	private final ScrollView listScroll = new ScrollView(), textScroll = new ScrollView();
@@ -108,6 +111,9 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 		if (!entries.isEmpty())
 			state.view(state.selected);
 		updateAcknowledgement();
+		updateTextLayout();
+		textScroll.layout(contentTop() + TITLE_BODY_GAP, bodyBottom - (acknowledge.visible ? 30 : 0),
+		                  textLayout.height());
 	}
 
 	private int contentLeft() { return panelX + sidebar + 34; }
@@ -143,9 +149,22 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 		    Component.literal(state.selected >= 0 && !state.unread(state.selected) ? "已确认" : "我已阅读并确认"));
 	}
 
-	public void contentChanged() {
-		renderedBody = null;
-		onLayout();
+	public void contentChanged() { onLayout(); }
+
+	private void updateTextLayout() {
+		var body = entries.isEmpty() ? null : state.bodies.get(state.messages.get(state.selected).id());
+		boolean changed = !Objects.equals(body, renderedBody);
+		if (!changed && renderedWidth == contentWidth())
+			return;
+		if (changed) {
+			selectionAnchor = selectionCaret = 0;
+			selecting = false;
+			textScroll.setScroll(0);
+		}
+		renderedBody = body;
+		renderedWidth = contentWidth();
+		textLayout = body == null ? BookText.Layout.EMPTY
+		                          : BookText.layout(body, Minecraft.getInstance().font, contentWidth() - 10);
 	}
 
 	@Override
@@ -254,16 +273,10 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 			graphics.text(font, "正在加载…", left, top, MUTED, false);
 			return;
 		}
-		if (!body.equals(renderedBody) || renderedWidth != contentWidth()) {
-			renderedBody = body;
-			renderedWidth = contentWidth();
-			textLayout = BookText.layout(body, font, contentWidth() - 10);
-			textScroll.setScroll(0);
-		}
 		state.displayed(state.selected, false);
 		textScroll.layout(top, bottom, textLayout.height());
 		graphics.enableScissor(left, top, left + contentWidth(), bottom);
-		textLayout.render(graphics, font, left, top, bottom, textScroll.scroll());
+		textLayout.render(graphics, font, left, top, bottom, textScroll.scroll(), selectionAnchor, selectionCaret);
 		graphics.disableScissor();
 		textScroll.render(graphics, left + contentWidth() - 3);
 	}
@@ -291,7 +304,20 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 				return true;
 			}
 		}
+		if (renderedBody != null && event.x() >= contentLeft() && event.x() < contentLeft() + contentWidth() - 10 &&
+		    event.y() >= contentTop() + TITLE_BODY_GAP && event.y() < bottom) {
+			selecting = true;
+			updateSelection(event.x(), event.y());
+			selectionAnchor = selectionCaret;
+			return true;
+		}
 		return false;
+	}
+
+	private void updateSelection(double mouseX, double mouseY) {
+		int top = contentTop() + TITLE_BODY_GAP, bottom = bodyBottom - (acknowledge.visible ? 30 : 0);
+		selectionCaret =
+		    textLayout.indexAt(mouseX - contentLeft(), Math.clamp(mouseY, top, bottom - 1) - top + textScroll.scroll());
 	}
 
 	@Override
@@ -300,6 +326,13 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 			return mouseDraggedWidgets(event, dx, dy);
 		if (listScroll.mouseDragged(event.y()) || textScroll.mouseDragged(event.y()))
 			return true;
+		if (selecting) {
+			int top = contentTop() + TITLE_BODY_GAP, bottom = bodyBottom - (acknowledge.visible ? 30 : 0);
+			if (event.y() < top || event.y() >= bottom)
+				textScroll.scrollBy((int)Math.clamp(event.y() - Math.clamp(event.y(), top, bottom - 1), -28, 28));
+			updateSelection(event.x(), event.y());
+			return true;
+		}
 		return mouseDraggedWidgets(event, dx, dy);
 	}
 
@@ -309,6 +342,10 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 			return mouseReleasedWidgets(event);
 		if (listScroll.mouseReleased() || textScroll.mouseReleased())
 			return true;
+		if (selecting) {
+			selecting = false;
+			return true;
+		}
 		return mouseReleasedWidgets(event);
 	}
 
@@ -323,11 +360,24 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 			textScroll.scrollWheel(vertical, 28);
 		else
 			return false;
+		if (selecting)
+			updateSelection(mouseX, mouseY);
 		return true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (renderedBody != null && event.isSelectAll()) {
+			selectionAnchor = 0;
+			selectionCaret = textLayout.plainText().length();
+			return true;
+		}
+		if (event.isCopy()) {
+			if (selectionAnchor != selectionCaret)
+				Minecraft.getInstance().keyboardHandler.setClipboard(textLayout.plainText().substring(
+				    Math.min(selectionAnchor, selectionCaret), Math.max(selectionAnchor, selectionCaret)));
+			return true;
+		}
 		return keyPressedWidgets(event);
 	}
 
@@ -338,6 +388,8 @@ public final class NoticePanel extends AbstractPanel implements ServerBookState.
 
 	@Override
 	public void close() {
+		selecting = false;
+		selectionAnchor = selectionCaret = 0;
 		state.removeListener(this);
 		Smp3Client.balances().removeListener(this);
 		if (subscribed) {

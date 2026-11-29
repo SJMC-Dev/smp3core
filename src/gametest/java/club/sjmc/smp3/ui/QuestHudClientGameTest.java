@@ -26,6 +26,7 @@ import club.sjmc.smp3.notice.NoticeModule;
 import club.sjmc.smp3.notice.NoticePayloads;
 import club.sjmc.smp3.ui.hud.HudLayout;
 import club.sjmc.smp3.ui.panel.NoticePanel;
+import club.sjmc.smp3.ui.panel.NoticeSelectionChecks;
 import club.sjmc.smp3.ui.panel.HomePanelChecks;
 import club.sjmc.smp3.ui.panel.QuestPanel;
 import club.sjmc.smp3.ui.screen.HudSettingsScreen;
@@ -229,6 +230,7 @@ public final class QuestHudClientGameTest implements FabricClientGameTest {
 				var menu = new MenuScreen();
 				client.gui.setScreen(menu);
 				menu.openNotices();
+				NoticeSelectionChecks.run();
 				String link = "链接：https://example.com/"
 				              + "abcdef".repeat(12);
 				for (int width : new int[] {12, 60, 120}) {
