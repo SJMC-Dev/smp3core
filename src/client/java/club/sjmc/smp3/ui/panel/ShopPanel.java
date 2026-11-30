@@ -440,9 +440,10 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 		var quote = state.quote;
 		boolean pending = state.pending || quote == null;
 		String period = quote != null && quote.weekly() ? "本周" : "今日";
-		String header = pending             ? period + "还可交易 …"
+		String header = pending             ? period + "剩余额度 …"
 		                : quote.owned() < 0 ? "账户暂不可用"
-		                                    : period + "还可交易 " + quote.maximum() + " 批";
+		                : quote.limit() < 0 ? period + "不限量"
+		                                    : period + "剩余额度 " + remainingBatches(entry) + " 批";
 		graphics.text(font,
 		              Component.literal(font.plainSubstrByWidth(header, modalWidth - 28))
 		                  .withStyle(style -> style.withBold(true)),
@@ -477,10 +478,24 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 			return "账户暂不可用";
 		if (count() < 1)
 			return "请输入有效批数";
+		if (entry.title() && quote.pendingTitle())
+			return "称号待发放";
+		if (entry.title() && quote.owned() > 0)
+			return "已拥有该称号";
 		String period = quote.weekly() ? "本周" : "今日";
+		if (quote.limit() >= 0 && count() > remainingBatches(entry))
+			return period + "额度不足";
+		if (entry.buy() && count() > quote.balance() / ((long)entry.price() * Smp3Currency.RAW_PER_UNIT))
+			return "余额不足";
+		if (!entry.buy() && count() > quote.owned() / entry.amount())
+			return "符合要求的物品不足";
 		if (count() > quote.maximum())
-			return period + "最多还能交易 " + quote.maximum() + " 批";
+			return "当前最多可交易 " + quote.maximum() + " 批";
 		return entry.title() ? "解锁后可在称号菜单中佩戴" : "共 " + (long)count() * entry.amount() + " 个";
+	}
+
+	private long remainingBatches(ShopPayloads.Entry entry) {
+		return Math.max(0, state.quote.limit() - state.quote.used()) / entry.amount();
 	}
 
 	@Override
