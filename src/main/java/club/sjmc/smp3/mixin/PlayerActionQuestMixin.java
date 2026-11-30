@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -30,9 +29,6 @@ public abstract class PlayerActionQuestMixin {
 	@WrapMethod(method = "useItemOn")
 	private InteractionResult smp3$use(ServerPlayer player, Level level, ItemStack item, InteractionHand hand,
 	                                   BlockHitResult hit, Operation<InteractionResult> original) {
-		return QuestActions.player(player,
-		                           ()
-		                               -> QuestActions.placing(item.getItem() instanceof BlockItem,
-		                                                       () -> original.call(player, level, item, hand, hit)));
+		return QuestActions.player(player, () -> original.call(player, level, item, hand, hit));
 	}
 }

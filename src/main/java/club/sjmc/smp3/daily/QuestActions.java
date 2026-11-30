@@ -7,7 +7,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class QuestActions {
 	private static final ThreadLocal<ServerPlayer> PLAYER = new ThreadLocal<>();
-	private static final ThreadLocal<Boolean> BUILDING = ThreadLocal.withInitial(() -> false);
 	private static final ThreadLocal<BlockState> CROP = new ThreadLocal<>();
 	private QuestActions() {}
 	public static ServerPlayer player() { return PLAYER.get(); }
@@ -22,19 +21,6 @@ public final class QuestActions {
 				PLAYER.remove();
 			else
 				PLAYER.set(previous);
-		}
-	}
-	public static boolean building() { return BUILDING.get(); }
-	public static <T> T placing(boolean building, Supplier<T> action) {
-		boolean previous = BUILDING.get();
-		BUILDING.set(building);
-		try {
-			return action.get();
-		} finally {
-			if (previous)
-				BUILDING.set(true);
-			else
-				BUILDING.remove();
 		}
 	}
 

@@ -25,6 +25,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ConversionParams;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.cow.MushroomCow;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -40,6 +41,10 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import club.sjmc.smp3.block.NetherReactorCoreBlock;
 import club.sjmc.smp3.block.Smp3Blocks;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -112,6 +117,7 @@ final class QuestExpansionChecks {
 		}
 		archaeology(test, player);
 		craftingTweaks(test, player);
+		golems(test, player);
 		var core = test.absolutePos(new BlockPos(2, 4, 2));
 		var reactor = Smp3Blocks.NETHER_REACTOR_CORE;
 		var pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
@@ -297,6 +303,62 @@ final class QuestExpansionChecks {
 			player.containerMenu = previousMenu;
 		}
 	}
+	private static void golems(GameTestHelper test, ServerPlayer player) {
+		var level = player.level();
+		var head = test.absolutePos(new BlockPos(2, 5, 2));
+		var area = new AABB(head).inflate(3);
+		player.setPos(Vec3.atCenterOf(head.offset(3, 0, 0)));
+		player.setShiftKeyDown(false);
+		try {
+			for (var type : List.of(EntityTypes.IRON_GOLEM, EntityTypes.SNOW_GOLEM, EntityTypes.COPPER_GOLEM)) {
+				var task = watch(player, "entity_built",
+				                 "{\"entity\":\"" + BuiltInRegistries.ENTITY_TYPE.getKey(type) + "\"}");
+				var material = type == EntityTypes.IRON_GOLEM   ? Blocks.IRON_BLOCK
+				               : type == EntityTypes.SNOW_GOLEM ? Blocks.SNOW_BLOCK
+				                                                : Blocks.COPPER_BLOCK.weathering().unaffected();
+				for (String route : List.of("carved", "lit", "sheared", "unattributed", "incomplete")) {
+					for (var pos : BlockPos.betweenClosed(head.offset(-1, -2, -1), head.offset(1, 0, 1)))
+						level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+					if (!route.equals("incomplete")) {
+						level.setBlockAndUpdate(head.below(), material.defaultBlockState());
+						if (type != EntityTypes.COPPER_GOLEM)
+							level.setBlockAndUpdate(head.below(2), material.defaultBlockState());
+						if (type == EntityTypes.IRON_GOLEM) {
+							level.setBlockAndUpdate(head.below().east(), material.defaultBlockState());
+							level.setBlockAndUpdate(head.below().west(), material.defaultBlockState());
+						}
+					}
+					int before = task.progress();
+					if (route.equals("unattributed"))
+						level.setBlockAndUpdate(head, Blocks.CARVED_PUMPKIN.defaultBlockState());
+					else {
+						var item = switch (route) {
+							case "carved" -> Items.CARVED_PUMPKIN;
+							case "lit" -> Items.JACK_O_LANTERN;
+							default -> Items.SHEARS;
+						};
+						boolean carving = item == Items.SHEARS;
+						if (carving)
+							level.setBlockAndUpdate(head, Blocks.PUMPKIN.defaultBlockState());
+						var clicked = carving ? head : head.below();
+						player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+						player.gameMode.useItemOn(
+						    player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+						    new BlockHitResult(Vec3.atCenterOf(clicked), Direction.UP, clicked, false));
+					}
+					var spawned = level.getEntitiesOfClass(Entity.class, area, entity -> entity.getType() == type);
+					boolean credited = route.equals("carved") || route.equals("lit") || route.equals("sheared");
+					test.assertTrue(spawned.size() == (route.equals("incomplete") ? 0 : 1) &&
+					                    task.progress() == before + (credited ? 1 : 0),
+					                "Golem construction or quest attribution failed: " + type + "/" + route);
+					spawned.forEach(Entity::discard);
+				}
+			}
+		} finally {
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		}
+	}
+
 	private static QuestDay.Assignment watch(ServerPlayer player, String event, String filters) {
 		var goal = new QuestDefinition.Goal("Event", event, null, JsonParser.parseString(filters).getAsJsonObject(),
 		                                    new JsonPrimitive(100), List.of(), "amount", "any");

@@ -3,6 +3,10 @@
 	"id": "smp3",
 	"version": "${version}",
 	"name": "SMP3 Core",
+	"contact": {
+		"sources": "https://github.com/SJMC-Dev/smp3core",
+		"issues": "https://github.com/SJMC-Dev/smp3core/issues"
+	},
 	"description": "SMP3 服务器核心模组：资源商店、每日签到、每日任务与通宝/咖啡印章经济。",
 	"authors": [
 		"SJMC"
@@ -26,7 +30,7 @@
 		"minecraft": "~26.3",
 		"java": ">=25"
 	},
-	"suggests": {
+	"recommends": {
 		"luckperms": "*"
 	}
 }
