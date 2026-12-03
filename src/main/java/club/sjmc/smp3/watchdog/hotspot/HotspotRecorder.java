@@ -10,7 +10,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 public final class HotspotRecorder {
-	public enum Kind { ENTITY, BLOCK_ENTITY, BLOCK, BLOCK_EVENT, FLUID, NEIGHBOR, SHAPE, PLAYER }
+	public enum Kind { ENTITY, BLOCK_ENTITY, BLOCK, BLOCK_EVENT, FLUID, NEIGHBOR, SHAPE, PLAYER, ITEM }
 	record Group(String dimension, long chunk, String type, Kind kind) {}
 	private static final int MAX_SEGMENTS = 262_144;
 	private static final int MAX_GROUPS = 8192;
@@ -33,6 +33,8 @@ public final class HotspotRecorder {
 	private boolean selected, invalid;
 	boolean limited;
 	public HotspotRecorder(int seconds) { deadline = originNanos + seconds * 1_000_000_000L; }
+
+	public Instant originInstant() { return originInstant; }
 
 	public boolean expired() {
 		finishedNanos = System.nanoTime();
@@ -151,10 +153,5 @@ public final class HotspotRecorder {
 			tickEnds[samples++] = System.nanoTime();
 		}
 		selected = false;
-	}
-
-	String coverage() {
-		return samples + " sampled ticks / " + observedTicks + ", discarded=" + discarded +
-		    (limited ? " (INCOMPLETE: recording limit)" : "");
 	}
 }

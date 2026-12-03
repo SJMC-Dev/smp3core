@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -55,6 +57,7 @@ public final class WatchdogModule {
 	private boolean occupied;
 	private CommandSourceStack recipient;
 	private double minimum;
+	private boolean saveReport;
 	private ItemCleanupService.Statistics cleanupStart;
 	private WatchdogConfig config;
 
@@ -144,6 +147,12 @@ public final class WatchdogModule {
 	}
 
 	public int top(CommandSourceStack source, int seconds, double minimum) {
+		return start(source, seconds, minimum, false);
+	}
+
+	public int record(CommandSourceStack source, int seconds) { return start(source, seconds, 0, true); }
+
+	private int start(CommandSourceStack source, int seconds, double minimum, boolean saveReport) {
 		if (!Double.isFinite(minimum) || minimum < 0) {
 			source.sendFailure(Component.literal("minimumMillisPerTick must be finite and nonnegative"));
 			return 0;
@@ -156,8 +165,9 @@ public final class WatchdogModule {
 		occupied = true;
 		recipient = source;
 		this.minimum = minimum;
+		this.saveReport = saveReport;
 		source.sendSuccess(
-		    () -> Component.literal("SMP3 top starting: " + seconds + "s…").withStyle(ChatFormatting.AQUA), false);
+		    () -> Component.literal("SMP3 性能记录开始：" + seconds + " 秒…").withStyle(ChatFormatting.AQUA), false);
 		boolean queued = submit(source, () -> {
 			try {
 				try {
@@ -206,23 +216,39 @@ public final class WatchdogModule {
 					jvm = null;
 				}
 			}
-			List<Component> lines = new ArrayList<>(HotspotReport.format(data, pauses, minimum, available));
-			String details =
-			    String.format(Locale.ROOT,
-				              "During recording: %d entities / %d items removed.\nCleanup work: %.3f ms total"
-			                      + "\nReport preparation: %.3f ms on worker thread",
-				              cleanupEnd.removedEntities() - cleanupStart.removedEntities(),
-				              cleanupEnd.removedItems() - cleanupStart.removedItems(),
-				              (cleanupEnd.processingNanos() - cleanupStart.processingNanos()) / 1e6,
-				              (System.nanoTime() - started) / 1e6);
+			var result = HotspotReport.summarize(data, pauses);
+			List<Component> lines = new ArrayList<>(HotspotReport.format(data, result, minimum, available));
+			String details = String.format(Locale.ROOT,
+			                               "记录期间清理：%d 个掉落实体 / %d 件物品\n清理耗时：共 %.3f ms"
+			                                   + "\n报告计算：%.3f ms（工作线程）",
+			                               cleanupEnd.removedEntities() - cleanupStart.removedEntities(),
+			                               cleanupEnd.removedItems() - cleanupStart.removedItems(),
+			                               (cleanupEnd.processingNanos() - cleanupStart.processingNanos()) / 1e6,
+			                               (System.nanoTime() - started) / 1e6);
 			lines.add(
 			    Component
-			        .literal(String.format(Locale.ROOT, "Cleanup: %d entities removed | %d loaded",
+			        .literal(String.format(Locale.ROOT, "掉落物：清理 %d 个实体，当前加载 %d 个",
 					                       cleanupEnd.removedEntities() - cleanupStart.removedEntities(),
 					                       cleanupEnd.tracked()))
 			        .withStyle(ChatFormatting.GRAY)
 			        .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(details)))));
 
+			if (saveReport) {
+				Path directory = FabricLoader.getInstance().getGameDir().resolve("reports/smp3/perf");
+				Files.createDirectories(directory);
+				String stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS")
+				                   .withZone(ZoneOffset.UTC)
+				                   .format(data.originInstant());
+				Path output = Files.createTempFile(directory, stamp + "-", ".txt");
+				try {
+					Files.writeString(output, HotspotReport.text(data, result, available) + "\n" +
+					                              lines.getLast().getString() + "\n" + details + "\n");
+				} catch (IOException error) {
+					Files.deleteIfExists(output);
+					throw error;
+				}
+				lines.add(Component.literal("报告已保存：" + output.toAbsolutePath()).withStyle(ChatFormatting.AQUA));
+			}
 			if (!running)
 				return;
 			server.execute(() -> {
@@ -235,7 +261,7 @@ public final class WatchdogModule {
 					recipient = null;
 				}
 			});
-		} catch (RuntimeException e) {
+		} catch (IOException | RuntimeException e) {
 			failRecording(e);
 		}
 	}

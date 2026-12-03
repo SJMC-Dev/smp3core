@@ -35,6 +35,13 @@ public final class SmpPerfCommand {
 		return Commands.literal("perf")
 		    .requires(SmpPerfCommand::allowed)
 		    .then(top)
+		    .then(Commands.literal("record")
+		              .executes(context -> WatchdogModule.current().record(context.getSource(), 10))
+		              .then(Commands.argument("durationSeconds", IntegerArgumentType.integer(5, 60))
+		                        .executes(context
+		                                  -> WatchdogModule.current().record(
+		                                      context.getSource(),
+		                                      IntegerArgumentType.getInteger(context, "durationSeconds")))))
 		    .then(Commands.literal("cleanup")
 		              .executes(context -> WatchdogModule.current().status(context.getSource()))
 		              .then(Commands.literal("on").executes(

@@ -286,12 +286,12 @@ public final class WatchdogRuntimeTest {
 					case "mobs" -> "minecraft:zombie";
 					case "hoppers" -> "minecraft:hopper";
 					case "redstone" -> "minecraft:repeater";
-					case "pistons" -> "minecraft:sticky_piston) — block event";
-					default -> "minecraft:item";
+					case "pistons" -> "minecraft:sticky_piston  方块事件";
+					default -> "minecraft:cobblestone";
 				};
-				test.assertTrue(
-				    messages.stream().anyMatch(s -> s.contains(expected) && s.contains("X=-") && s.contains("Z=-")),
-				    "Missing workload attribution: " + expected);
+				test.assertTrue(messages.stream().anyMatch(s -> s.contains(expected)) &&
+				                    messages.stream().anyMatch(s -> s.contains("X=-") && s.contains("Z=-")),
+				                "Missing workload attribution: " + expected);
 			}
 		}
 

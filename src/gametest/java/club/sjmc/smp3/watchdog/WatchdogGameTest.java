@@ -58,7 +58,7 @@ public final class WatchdogGameTest {
 		    test.getLevel().getServer().createCommandSourceStack().withSource(new CommandSource() {
 			    public void sendSystemMessage(Component message) {
 				    messages.add(message.getString());
-				    if (message.getString().startsWith("SMP3 top:"))
+				    if (message.getString().startsWith("SMP3 性能  "))
 					    reportRejected[0] =
 					        module.top(test.getLevel().getServer().createCommandSourceStack(), 5, 0) == 0;
 			    }
@@ -240,7 +240,20 @@ public final class WatchdogGameTest {
 		    .thenExecute(() -> {
 			    test.assertTrue(!((WatchdogConfig)read(configField, module)).enabled(),
 				                "Invalid reload changed runtime state");
-			    test.assertTrue(module.top(console, 5, 0) == 1, "Recording failed to start");
+			    BlockPos pos = test.absolutePos(new BlockPos(1, 2, 1));
+			    var totem = new ItemEntity(test.getLevel(), pos.getX() + .5, pos.getY(), pos.getZ() + .5,
+				                           new ItemStack(Items.TOTEM_OF_UNDYING));
+			    totem.setUnlimitedLifetime();
+			    totem.setNoGravity(true);
+			    totem.setDeltaMovement(0, 0, 0);
+			    test.getLevel().addFreshEntity(totem);
+			    items.add(totem);
+			    try {
+				    test.assertTrue(dispatcher.execute("smp3 perf record 5", console) == 1,
+					                "Recording failed to start");
+			    } catch (CommandSyntaxException error) {
+				    throw new RuntimeException(error);
+			    }
 			    test.assertTrue(module.top(console.withEntity(player), 5, 0) == 0,
 				                "Second source started a conflicting recording");
 			    try {
@@ -251,9 +264,24 @@ public final class WatchdogGameTest {
 		    })
 		    .thenWaitUntil(() -> test.assertTrue(!(boolean)read(occupied, module), "Recording/report still active"))
 		    .thenExecute(() -> {
-			    test.assertTrue(messages.stream().anyMatch(s -> s.contains("Dropped item (minecraft:item)")),
+			    test.assertTrue(messages.stream().anyMatch(s -> s.contains("minecraft:gold_ingot  掉落物 tick")),
 				                "Item timing hook/report missing");
 			    test.assertTrue(reportRejected[0], "Second recording accepted during report delivery");
+			    try {
+				    Path report = Path.of(messages.stream()
+					                          .filter(s -> s.startsWith("报告已保存："))
+					                          .findFirst()
+					                          .orElseThrow()
+					                          .substring("报告已保存：".length()));
+				    String text = Files.readString(report);
+				    test.assertTrue(text.contains("minecraft:totem_of_undying") &&
+					                    text.contains("minecraft:gold_ingot") && text.contains("采样更新次数") &&
+					                    text.contains("探针记账开销"),
+					                "Incomplete exported report");
+				    Files.delete(report);
+			    } catch (Exception error) {
+				    throw new RuntimeException(error);
+			    }
 			    items.forEach(ItemEntity::discard);
 			    var ordered = new ItemCleanupService();
 			    ordered.configure(new WatchdogConfig.Policy(true, WatchdogConfig.Mode.WHITELIST_FIRST, Set.of(),
@@ -313,9 +341,9 @@ public final class WatchdogGameTest {
 			test.assertTrue(!(boolean)dispatch.invoke(level, new BlockEventData(pos, Blocks.NOTE_BLOCK, 0, 1)),
 			                "Stale event executed");
 			data.endTick();
-			test.assertTrue(HotspotReport.format(data, List.of(), 0, true)
+			test.assertTrue(HotspotReport.format(data, HotspotReport.summarize(data, List.of()), 0, true)
 			                    .stream()
-			                    .noneMatch(line -> line.getString().contains("/ block event")),
+			                    .noneMatch(line -> line.getString().contains("方块事件")),
 			                "Skipped event was counted");
 			begin.invoke(data, true);
 			test.assertTrue(!(boolean)dispatch.invoke(level, new BlockEventData(pos, Blocks.PISTON, 0, 1)),
@@ -328,14 +356,13 @@ public final class WatchdogGameTest {
 			data.endTick();
 			test.assertTrue(level.getBlockState(pos).getValue(PistonBaseBlock.EXTENDED),
 			                "Probe changed piston movement");
-			test.assertTrue(
-			    HotspotReport.format(data, List.of(), 0, true)
-			        .stream()
-			        .anyMatch(line
-					          -> line.getStyle().getHoverEvent() instanceof HoverEvent.ShowText details &&
-					                 details.value().getString().contains("piston (minecraft:piston) — block event") &&
-					                 details.value().getString().endsWith("2 updates")),
-			    "Executed callbacks missing or duplicated");
+			test.assertTrue(HotspotReport.format(data, HotspotReport.summarize(data, List.of()), 0, true)
+			                    .stream()
+			                    .anyMatch(line
+			                              -> line.getStyle().getHoverEvent() instanceof HoverEvent.ShowText details &&
+			                                     details.value().getString().contains("minecraft:piston  方块事件") &&
+			                                     details.value().getString().endsWith("采样更新次数 2")),
+			                "Executed callbacks missing or duplicated");
 		} finally {
 			slot.set(module, null);
 			for (int y = 2; y >= -1; y--)

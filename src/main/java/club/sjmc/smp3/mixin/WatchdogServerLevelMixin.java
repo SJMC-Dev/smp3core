@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,7 +30,9 @@ public abstract class WatchdogServerLevelMixin {
 		if (recorder == null)
 			return;
 		recorder.enter(level.dimension().identifier(), entity.chunkPosition().pack(),
-		               BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()), HotspotRecorder.Kind.ENTITY);
+		               entity instanceof ItemEntity item ? BuiltInRegistries.ITEM.getKey(item.getItem().getItem())
+		                                                 : BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
+		               entity instanceof ItemEntity ? HotspotRecorder.Kind.ITEM : HotspotRecorder.Kind.ENTITY);
 	}
 
 	@Inject(method = "tickPassenger", at = @At("HEAD"))
@@ -39,7 +42,9 @@ public abstract class WatchdogServerLevelMixin {
 		if (recorder == null)
 			return;
 		recorder.enter(level.dimension().identifier(), entity.chunkPosition().pack(),
-		               BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()), HotspotRecorder.Kind.ENTITY);
+		               entity instanceof ItemEntity item ? BuiltInRegistries.ITEM.getKey(item.getItem().getItem())
+		                                                 : BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
+		               entity instanceof ItemEntity ? HotspotRecorder.Kind.ITEM : HotspotRecorder.Kind.ENTITY);
 	}
 
 	@Inject(method = "tickBlock", at = @At("HEAD"))
