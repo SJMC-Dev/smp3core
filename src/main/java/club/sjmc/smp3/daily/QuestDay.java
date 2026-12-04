@@ -87,6 +87,12 @@ public final class QuestDay {
 			distinct.forEach(Set::clear);
 		}
 
+		void finish() {
+			for (int i = 0; i < goalProgress.length; i++)
+				goalProgress[i] = definition.objectives().get(i).count();
+			progress = target;
+		}
+
 		public int goalProgress(int index) { return goalProgress[index]; }
 
 		public Set<String> completedTargets(int index) { return Set.copyOf(distinct.get(index)); }
@@ -156,6 +162,8 @@ public final class QuestDay {
 
 		public boolean complete() { return progress >= target; }
 	}
+
+	public int tier() { return tier; }
 
 	public int revision() { return revision; }
 

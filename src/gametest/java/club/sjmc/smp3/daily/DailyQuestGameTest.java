@@ -294,7 +294,8 @@ public final class DailyQuestGameTest {
 				                "Online player completion missing: " + root);
 			}
 			var completions = Map.of(root + " " + playerName + " r", List.of("reroll", "reset"),
-			                         root + " " + playerName + " reset ", List.of("1", "2", "3", "4"));
+			                         root + " " + playerName + " reset ", List.of("1", "2", "3", "4"),
+			                         root + " " + playerName + " complete ", List.of("1", "2", "3", "4"));
 			for (var entry : completions.entrySet()) {
 				var parsed = commands.parse(entry.getKey(), console);
 				var suggestions = commands.getCompletionSuggestions(parsed).join().getList();
@@ -302,17 +303,21 @@ public final class DailyQuestGameTest {
 				                "Command argument completion missing: " + entry.getKey());
 			}
 			String reset = "smp3 dailyquest " + player.getGameProfile().name() + " reroll";
-			for (String invalid : List.of(reset + " 0", reset + " 5", "smp3 dailyquest nobody-online reset")) {
+			for (String invalid :
+			     List.of(reset + " 0", reset + " 5", "smp3 dailyquest nobody-online reset",
+			             root + " " + playerName + " complete", root + " " + playerName + " complete 5")) {
 				try {
 					commands.execute(invalid, server.createCommandSourceStack());
 					throw new AssertionError("无效命令被接受：" + invalid);
 				} catch (CommandSyntaxException expected) {
 				}
 			}
-			try {
-				commands.execute("smp3 dailyquest " + playerName + " reset", player.createCommandSourceStack());
-				throw new AssertionError("未授权玩家能执行管理命令");
-			} catch (CommandSyntaxException expected) {
+			for (String action : List.of("reset", "reroll", "complete 1", "info")) {
+				try {
+					commands.execute(root + " " + playerName + " " + action, player.createCommandSourceStack());
+					throw new AssertionError("Unauthorized player used " + action);
+				} catch (CommandSyntaxException expected) {
+				}
 			}
 			var old = day.assignments.get(2);
 			var operator = player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER);
@@ -373,6 +378,7 @@ public final class DailyQuestGameTest {
 			                "Replayed completion paid more than once");
 			test.assertTrue(commands.execute("smp3 dailyquest " + playerName + " reset", console) == 4,
 			                "Reset did not include all slots");
+			QuestAdminChecks.run(test, player);
 			QuestUpdateChecks.rewards(test, player);
 			FeatureChecks.run(test, player);
 			QuestExpansionChecks.run(test, player);

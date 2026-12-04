@@ -128,6 +128,20 @@ public final class DailyQuestService {
 		}
 	}
 
+	public boolean forceComplete(ServerPlayer player, int slot) {
+		QuestDay day = state(player);
+		if (day == null || day.date != ServerDates.today().toEpochDay())
+			throw new IllegalStateException("今日任务暂不可用，请稍后重试");
+		var task = day.assignments.get(slot);
+		if (task.complete())
+			return false;
+		task.finish();
+		day.revision++;
+		changed(player, day);
+		settle(player, day);
+		return true;
+	}
+
 	public int reset(ServerPlayer player, int requested) {
 		QuestDay previous = state(player);
 		if (previous == null)
