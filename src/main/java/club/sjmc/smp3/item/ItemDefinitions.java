@@ -6,8 +6,6 @@ import java.util.random.RandomGenerator;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.Registry;
@@ -20,15 +18,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 public final class ItemDefinitions {
-	public static final DataComponentType<JsonObject> PACK = Registry.register(
-	    BuiltInRegistries.DATA_COMPONENT_TYPE, Identifier.fromNamespaceAndPath("smp3", "pack"),
-	    DataComponentType.<JsonObject>builder()
-	        .persistent(Codec.PASSTHROUGH.xmap(value
-			                                   -> value.convert(JsonOps.INSTANCE).getValue().getAsJsonObject(),
-			                                   value -> new Dynamic<>(JsonOps.INSTANCE, value)))
-	        .networkSynchronized(ByteBufCodecs.STRING_UTF8.map(
-	            value -> JsonParser.parseString(value).getAsJsonObject(), JsonObject::toString))
-	        .build());
+	public static final DataComponentType<JsonObject> PACK =
+	    Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Identifier.fromNamespaceAndPath("smp3", "pack"),
+		                  DataComponentType.<JsonObject>builder()
+		                      .persistent(PackCodec.INSTANCE)
+		                      .networkSynchronized(ByteBufCodecs.STRING_UTF8.map(
+	                              value -> JsonParser.parseString(value).getAsJsonObject(), JsonObject::toString))
+		                      .build());
 	private ItemDefinitions() {}
 	public static void register() {}
 

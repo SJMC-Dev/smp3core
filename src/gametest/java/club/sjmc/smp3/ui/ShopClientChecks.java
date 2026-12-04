@@ -10,6 +10,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import club.sjmc.smp3.economy.Smp3AccountStore;
 import club.sjmc.smp3.economy.Smp3Currency;
+import club.sjmc.smp3.menu.ui.MenuView;
 import club.sjmc.smp3.shop.ShopCatalog;
 import club.sjmc.smp3.shop.ShopModule;
 import club.sjmc.smp3.shop.ShopPayloads;
@@ -43,6 +44,24 @@ final class ShopClientChecks {
 					throw new AssertionError("Shop client protocol unavailable");
 			});
 			context.waitFor(client -> shop(client) != null);
+			var oldSession = context.computeOnClient(client -> Smp3Client.SHOP.session);
+			var expectedEntries = context.computeOnClient(client -> Smp3Client.SHOP.entries.keySet().stream().toList());
+			world.getServer().runOnServer(server -> MenuView.open(world.getConnection().getServerPlayer()));
+			context.waitFor(client -> Smp3Client.SHOP.session > oldSession);
+			context.runOnClient(client -> {
+				ClientPlayNetworking.send(new ShopPayloads.Request(oldSession, ShopPayloads.Action.CLOSE, "", 0, 0));
+				client.gui.setScreen(null);
+				Smp3Client.openBook();
+				client.gui.setScreen(null);
+				Smp3Client.openBook();
+			});
+			context.waitFor(client -> Smp3Client.SHOP.session > oldSession && !Smp3Client.SHOP.entries.isEmpty());
+			context.runOnClient(client -> {
+				if (!Smp3Client.SHOP.entries.keySet().containsAll(expectedEntries))
+					throw new AssertionError("Rapid menu reopen lost the shop catalog");
+				((MenuScreen)client.gui.screen()).openTab(3);
+			});
+
 			context.runOnClient(client -> {
 				var screen = shop(client);
 				screen.selectNode("trades", true);

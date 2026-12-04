@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import club.sjmc.smp3.Smp3Core;
 import club.sjmc.smp3.shop.ShopPayloads;
 import club.sjmc.smp3.shop.ShopService;
 
@@ -19,7 +20,7 @@ public final class ShopState {
 	private long incomingSession, closedSession;
 	private int part, total;
 	public long session, version;
-	public String selected = "", message = "";
+	public String selected = "", message = "", catalogError = "";
 	public ShopService.Quote quote;
 	public boolean pending, pendingOpen;
 	private final List<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -44,16 +45,20 @@ public final class ShopState {
 	public void accept(ShopPayloads.Catalog payload) {
 		if (payload.session() <= closedSession)
 			return;
-		if (payload.total() < 1 || payload.total() > ShopPayloads.MAX_PARTS)
+		if (payload.total() < 1 || payload.total() > ShopPayloads.MAX_PARTS) {
+			catalogFailed(payload, new IllegalArgumentException("Invalid catalog part count"));
 			return;
+		}
 		if (payload.part() == 0) {
 			incoming.setLength(0);
 			incomingSession = payload.session();
 			part = 0;
 			total = payload.total();
 		}
-		if (payload.session() != incomingSession || payload.part() != part || payload.total() != total)
+		if (payload.session() != incomingSession || payload.part() != part || payload.total() != total) {
+			catalogFailed(payload, new IllegalArgumentException("Unexpected catalog part"));
 			return;
+		}
 		incoming.append(payload.text());
 		if (++part != total)
 			return;
@@ -61,12 +66,14 @@ public final class ShopState {
 		try {
 			view = ShopPayloads.JSON.fromJson(incoming.toString(), ShopPayloads.View.class);
 		} catch (RuntimeException error) {
-			incoming.setLength(0);
+			catalogFailed(payload, error);
 			return;
 		}
 		incoming.setLength(0);
-		if (view == null || view.nodes() == null)
+		if (view == null || view.nodes() == null) {
+			catalogFailed(payload, new IllegalArgumentException("Missing catalog nodes"));
 			return;
+		}
 		nodes.clear();
 		children.clear();
 		entries.clear();
@@ -76,6 +83,7 @@ public final class ShopState {
 			for (var entry : node.entries())
 				entries.put(entry.id(), entry);
 		}
+		catalogError = "";
 		session = payload.session();
 		version = 0;
 		quote = null;
@@ -86,6 +94,13 @@ public final class ShopState {
 		pendingOpen = payload.open();
 		notifyShopCatalogChanged();
 	}
+	private void catalogFailed(ShopPayloads.Catalog payload, RuntimeException error) {
+		incoming.setLength(0);
+		catalogError = "商品目录加载失败，请关闭菜单后重试";
+		Smp3Core.LOGGER.warn("Shop catalog failed: session={} part={}/{} expected={}", payload.session(),
+		                     payload.part(), payload.total(), part, error);
+	}
+
 	public void accept(ShopPayloads.State payload) {
 		if (payload.session() != session || !payload.entry().equals(selected) || payload.version() <= version)
 			return;
@@ -126,7 +141,7 @@ public final class ShopState {
 		incoming.setLength(0);
 		session = version = incomingSession = closedSession = 0;
 		part = total = 0;
-		selected = message = "";
+		selected = message = catalogError = "";
 		quote = null;
 		pending = pendingOpen = false;
 	}

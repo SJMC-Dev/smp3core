@@ -42,7 +42,7 @@ public final class ShopModule {
 	public static boolean open(ServerPlayer player, boolean open) {
 		if (!refresh())
 			return false;
-		if (open)
+		if (open && player.containerMenu != player.inventoryMenu)
 			player.closeContainer();
 		return current.sessions.open(player, open);
 	}

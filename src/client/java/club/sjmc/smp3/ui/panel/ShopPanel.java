@@ -380,8 +380,11 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 		int rows = (size + columns - 1) / columns;
 		gridContent = Math.max(0, rows * (cell + GRID_GAP) - GRID_GAP);
 		gridScroll.layout(bodyTop, bodyBottom, gridContent);
-		if (size == 0) {
-			graphics.text(font, "暂无商品", contentLeft, bodyTop + 12, PaperStyle.MUTED, false);
+		if (size == 0 || !state.catalogError.isEmpty()) {
+			String status = !state.catalogError.isEmpty() ? state.catalogError
+			                : state.session == 0          ? "正在加载商品…"
+			                                              : "暂无商品";
+			graphics.text(font, status, contentLeft, bodyTop + 12, PaperStyle.MUTED, false);
 			return;
 		}
 		graphics.enableScissor(contentLeft, bodyTop, contentLeft + contentWidth, bodyBottom);

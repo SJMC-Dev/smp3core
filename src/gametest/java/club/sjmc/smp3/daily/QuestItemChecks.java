@@ -13,6 +13,7 @@ import com.google.gson.JsonPrimitive;
 import club.sjmc.smp3.daily.ui.QuestTextChecks;
 import club.sjmc.smp3.item.ItemDefinitions;
 import club.sjmc.smp3.item.PackItem;
+import club.sjmc.smp3.item.PackChecks;
 import club.sjmc.smp3.item.Smp3Items;
 
 import net.minecraft.core.BlockPos;
@@ -31,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class QuestItemChecks {
 	static void run(GameTestHelper test, ServerPlayer player) throws IOException {
+		PackChecks.run(test);
 		QuestConfig config;
 		try (var input = QuestItemChecks.class.getResourceAsStream("/dailyquests.json")) {
 			config = QuestConfig.parse(new String(input.readAllBytes(), StandardCharsets.UTF_8));

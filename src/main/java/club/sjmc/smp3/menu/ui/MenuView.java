@@ -35,7 +35,8 @@ public final class MenuView {
 			return;
 		}
 		try {
-			player.closeContainer();
+			if (player.containerMenu != player.inventoryMenu)
+				player.closeContainer();
 			ServerPlayNetworking.send(player, MenuPayloads.Open.INSTANCE);
 			sendData(player);
 		} catch (RuntimeException error) {

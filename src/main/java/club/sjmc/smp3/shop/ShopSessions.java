@@ -87,8 +87,6 @@ final class ShopSessions {
 	boolean open(ServerPlayer player, boolean open) {
 		if (!ServerPlayNetworking.canSend(player, ShopPayloads.Catalog.TYPE))
 			return false;
-		if (!open && viewers.containsKey(player.getUUID()))
-			return true;
 		ShopTitles.deliver(player);
 		Session session = new Session(++serial);
 		viewers.put(player.getUUID(), session);
