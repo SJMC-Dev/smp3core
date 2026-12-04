@@ -113,6 +113,7 @@ public final class Smp3Client implements ClientModInitializer {
 				menu.acceptQuests(catalog);
 		});
 		ClientPlayNetworking.registerGlobalReceiver(MenuPayloads.Open.TYPE, (payload, context) -> {
+			SHOP.beginCatalog();
 			var client = context.client();
 			if (client.player != null && !(client.gui.screen() instanceof MenuScreen))
 				client.gui.setScreen(new MenuScreen());
@@ -211,8 +212,7 @@ public final class Smp3Client implements ClientModInitializer {
 		if (client.gui.screen() != menu)
 			client.gui.setScreen(menu);
 		menu.openTab(tab);
-		if (ClientPlayNetworking.canSend(MenuPayloads.Request.TYPE))
-			ClientPlayNetworking.send(MenuPayloads.Request.INSTANCE);
+		SHOP.requestCatalog();
 	}
 
 	private static boolean canOpenMenu(Minecraft client) {

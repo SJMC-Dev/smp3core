@@ -54,7 +54,7 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 	private String current = "", quantity = "1";
 	private boolean narrow, modal;
 	private EditBox batches;
-	private PaperButton minus, plus, maximum, confirm;
+	private PaperButton minus, plus, maximum, confirm, refresh;
 	private long lastFrame = System.nanoTime();
 
 	public ShopPanel(ShopState state) {
@@ -97,6 +97,9 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 			appendTree(node, 0);
 		treeScroll.layout(treeTop, treeBottom, tree.size() * TREE_ROW);
 		updateGridMetrics();
+		refresh = addWidget(new PaperButton(contentLeft, bodyTop + 6, 22, "", false, state::retryCatalog));
+		refresh.setTooltip(Tooltip.create(Component.literal("重新加载商品")));
+		refresh.visible = false;
 		modalWidth = Math.min(230, Math.max(176, contentWidth));
 		modalWidth = Math.min(modalWidth, panelWidth - 32);
 		modalX = panelX + (panelWidth - modalWidth) / 2;
@@ -181,7 +184,7 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 		if (resetQuantity)
 			quantity = "1";
 		onLayout();
-		if (state.selected.isEmpty())
+		if (state.session != 0 && state.selected.isEmpty())
 			state.select("");
 	}
 
@@ -269,11 +272,30 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 		lastFrame = System.nanoTime();
 		Smp3Client.currencyBadge().render(graphics, panelX + panelWidth - 30, panelY + 12, panelWidth - 60, seconds);
 		graphics.horizontalLine(panelX + sidebar + 14, panelX + panelWidth - 20, bodyTop - 3, PaperStyle.LINE);
+		if (!state.catalogStatus().isEmpty()) {
+			modal = false;
+			stateChanged();
+		}
+		refresh.visible = !state.catalogError.isEmpty();
 		drawTree(graphics, mouseX, mouseY);
 		drawProducts(graphics, mouseX, mouseY, context);
 		if (modal)
 			drawModal(graphics);
 		renderWidgets(graphics, mouseX, mouseY, delta);
+		if (refresh.visible) {
+			int x = refresh.getX() + 5, y = refresh.getY() + 4, ink = PaperStyle.INK;
+			graphics.horizontalLine(x + 3, x + 7, y + 1, ink);
+			graphics.horizontalLine(x + 1, x + 2, y + 2, ink);
+			graphics.horizontalLine(x + 8, x + 9, y + 2, ink);
+			graphics.fill(x, y + 3, x + 2, y + 8, ink);
+			graphics.horizontalLine(x + 1, x + 2, y + 8, ink);
+			graphics.horizontalLine(x + 3, x + 7, y + 9, ink);
+			graphics.horizontalLine(x + 8, x + 9, y + 8, ink);
+			graphics.horizontalLine(x + 9, x + 10, y + 7, ink);
+			graphics.horizontalLine(x + 7, x + 11, y + 3, ink);
+			graphics.horizontalLine(x + 8, x + 10, y + 4, ink);
+			graphics.horizontalLine(x + 9, x + 9, y + 5, ink);
+		}
 	}
 
 	private void drawTree(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -380,11 +402,17 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 		int rows = (size + columns - 1) / columns;
 		gridContent = Math.max(0, rows * (cell + GRID_GAP) - GRID_GAP);
 		gridScroll.layout(bodyTop, bodyBottom, gridContent);
-		if (size == 0 || !state.catalogError.isEmpty()) {
-			String status = !state.catalogError.isEmpty() ? state.catalogError
-			                : state.session == 0          ? "正在加载商品…"
-			                                              : "暂无商品";
-			graphics.text(font, status, contentLeft, bodyTop + 12, PaperStyle.MUTED, false);
+		String status = state.catalogStatus();
+		if (size == 0 || !status.isEmpty()) {
+			if (status.isEmpty())
+				status = "暂无商品";
+			int textWidth = Math.max(1, contentWidth - (refresh.visible ? 28 : 0));
+			refresh.setX(contentLeft + Math.min(textWidth, font.width(status)) + 6);
+			int top = bodyTop + 12;
+			for (var line : font.split(Component.literal(status), textWidth)) {
+				graphics.text(font, line, contentLeft, top, PaperStyle.MUTED, false);
+				top += font.lineHeight + 2;
+			}
 			return;
 		}
 		graphics.enableScissor(contentLeft, bodyTop, contentLeft + contentWidth, bodyBottom);
@@ -505,6 +533,8 @@ public final class ShopPanel extends AbstractPanel implements ShopState.Listener
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (mouseClickedWidgets(event, doubleClick))
 			return true;
+		if (!state.catalogStatus().isEmpty())
+			return false;
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT)
 			return false;
 		if (modal) {

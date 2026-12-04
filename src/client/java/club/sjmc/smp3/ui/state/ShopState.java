@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import club.sjmc.smp3.Smp3Core;
+import club.sjmc.smp3.menu.MenuPayloads;
 import club.sjmc.smp3.shop.ShopPayloads;
 import club.sjmc.smp3.shop.ShopService;
 
@@ -17,7 +18,7 @@ public final class ShopState {
 	public final Map<String, List<ShopPayloads.Node>> children = new LinkedHashMap<>();
 	public final Map<String, ShopPayloads.Entry> entries = new LinkedHashMap<>();
 	private final StringBuilder incoming = new StringBuilder();
-	private long incomingSession, closedSession;
+	private long incomingSession, closedSession, loadingSince;
 	private int part, total;
 	public long session, version;
 	public String selected = "", message = "", catalogError = "";
@@ -42,6 +43,33 @@ public final class ShopState {
 
 	private void notifyShopQuoteChanged() { listeners.forEach(Listener::shopQuoteChanged); }
 
+	public void beginCatalog() {
+		loadingSince = System.nanoTime();
+		catalogError = "";
+	}
+
+	public void requestCatalog() {
+		beginCatalog();
+		if (ClientPlayNetworking.canSend(MenuPayloads.Request.TYPE))
+			ClientPlayNetworking.send(MenuPayloads.Request.INSTANCE);
+		else
+			catalogError = "连接不可用，请重新进入服务器";
+	}
+
+	public String catalogStatus() {
+		if (catalogError.isEmpty() && loadingSince != 0 && System.nanoTime() - loadingSince >= 10_000_000_000L)
+			catalogError = "商品加载超时";
+		return !catalogError.isEmpty() ? catalogError : loadingSince != 0 || session == 0 ? "正在加载商品…" : "";
+	}
+
+	public void retryCatalog() {
+		if (catalogError.isEmpty())
+			return;
+		close();
+		requestCatalog();
+		notifyShopCatalogChanged();
+	}
+
 	public void accept(ShopPayloads.Catalog payload) {
 		if (payload.session() <= closedSession)
 			return;
@@ -50,6 +78,7 @@ public final class ShopState {
 			return;
 		}
 		if (payload.part() == 0) {
+			beginCatalog();
 			incoming.setLength(0);
 			incomingSession = payload.session();
 			part = 0;
@@ -84,6 +113,7 @@ public final class ShopState {
 				entries.put(entry.id(), entry);
 		}
 		catalogError = "";
+		loadingSince = 0;
 		session = payload.session();
 		version = 0;
 		quote = null;
@@ -96,7 +126,7 @@ public final class ShopState {
 	}
 	private void catalogFailed(ShopPayloads.Catalog payload, RuntimeException error) {
 		incoming.setLength(0);
-		catalogError = "商品目录加载失败，请关闭菜单后重试";
+		catalogError = "商品加载失败";
 		Smp3Core.LOGGER.warn("Shop catalog failed: session={} part={}/{} expected={}", payload.session(),
 		                     payload.part(), payload.total(), part, error);
 	}
@@ -128,9 +158,9 @@ public final class ShopState {
 		ClientPlayNetworking.send(new ShopPayloads.Request(session, action, selected, version, batches));
 	}
 	public void close() {
+		long closing = Math.max(session, incomingSession);
 		if (ClientPlayNetworking.canSend(ShopPayloads.Request.TYPE))
-			request(ShopPayloads.Action.CLOSE, 0);
-		long closing = session;
+			ClientPlayNetworking.send(new ShopPayloads.Request(closing, ShopPayloads.Action.CLOSE, "", 0, 0));
 		clear();
 		closedSession = closing;
 	}
@@ -139,7 +169,7 @@ public final class ShopState {
 		children.clear();
 		entries.clear();
 		incoming.setLength(0);
-		session = version = incomingSession = closedSession = 0;
+		session = version = incomingSession = closedSession = loadingSince = 0;
 		part = total = 0;
 		selected = message = catalogError = "";
 		quote = null;

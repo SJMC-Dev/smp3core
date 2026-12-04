@@ -3,6 +3,7 @@ package club.sjmc.smp3.ui;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.google.gson.JsonParser;
@@ -17,6 +18,8 @@ import club.sjmc.smp3.shop.ShopPayloads;
 import club.sjmc.smp3.shop.ShopService;
 import club.sjmc.smp3.ui.panel.ShopPanel;
 import club.sjmc.smp3.ui.screen.MenuScreen;
+import club.sjmc.smp3.ui.state.ShopState;
+import club.sjmc.smp3.ui.widget.PaperButton;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -153,6 +156,50 @@ final class ShopClientChecks {
 				return Smp3Client.SHOP.quote.pendingTitle() && !Smp3Client.SHOP.pending;
 			});
 			context.takeScreenshot("shop-title-pending");
+			for (boolean partial : List.of(false, true)) {
+				long session = context.computeOnClient(client -> Smp3Client.SHOP.session);
+				context.runOnClient(client -> {
+					var state = Smp3Client.SHOP;
+					state.clear();
+					state.beginCatalog();
+					if (partial)
+						state.accept(new ShopPayloads.Catalog(session, 0, 2, "{\"nodes\":", false));
+					try {
+						var clock = ShopState.class.getDeclaredField("loadingSince");
+						clock.setAccessible(true);
+						clock.setLong(state, System.nanoTime() - 11_000_000_000L);
+					} catch (ReflectiveOperationException error) {
+						throw new AssertionError(error);
+					}
+					if (!state.catalogStatus().contains("超时"))
+						throw new AssertionError("Incomplete catalog did not time out");
+				});
+				context.waitTicks(2);
+				if (!partial)
+					context.takeScreenshot("shop-catalog-timeout");
+				context.runOnClient(client -> {
+					try {
+						var field = ShopPanel.class.getDeclaredField("refresh");
+						field.setAccessible(true);
+						var button = (PaperButton)field.get(shop(client));
+						if (!button.visible ||
+						    !shop(client).mouseClicked(
+						        new MouseButtonEvent(button.getX() + 10, button.getY() + 10,
+								                     new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)),
+						        false))
+							throw new AssertionError("Catalog retry button was not clickable");
+						if (!Smp3Client.SHOP.catalogError.isEmpty())
+							throw new AssertionError("Retry did not reset the loading state");
+					} catch (ReflectiveOperationException error) {
+						throw new AssertionError(error);
+					}
+				});
+				context.waitFor(client
+				                -> Smp3Client.SHOP.session > session &&
+				                       Smp3Client.SHOP.entries.keySet().containsAll(expectedEntries) &&
+				                       Smp3Client.SHOP.catalogStatus().isEmpty());
+			}
+
 			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 			context.waitFor(client -> client.gui.screen() == null);
 			context.getInput().resizeWindow(854, 480);
