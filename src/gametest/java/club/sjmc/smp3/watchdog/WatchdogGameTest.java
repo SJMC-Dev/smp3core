@@ -14,6 +14,7 @@ import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import club.sjmc.smp3.watchdog.cleanup.ItemCleanupService;
+import club.sjmc.smp3.watchdog.cleanup.CleanupChecks;
 import club.sjmc.smp3.watchdog.hotspot.HotspotRecorder;
 import club.sjmc.smp3.watchdog.hotspot.HotspotReport;
 
@@ -45,6 +46,7 @@ public final class WatchdogGameTest {
 			test.succeed();
 			return;
 		}
+		CleanupChecks.run(test);
 		checkBlockEvents(test);
 		var module = WatchdogModule.current();
 		var configField = WatchdogModule.class.getDeclaredField("config");
@@ -144,8 +146,8 @@ public final class WatchdogGameTest {
 						                "Tag-only match changed");
 				    }
 			    }
-			    test.assertTrue(policy.minimumAge(256) == 2400 && policy.minimumAge(255) == 1200 &&
-				                    policy.minimumAge(1) == Integer.MAX_VALUE,
+			    test.assertTrue(policy.minimumAge(256) == 120000 && policy.minimumAge(255) == 60000 &&
+				                    policy.minimumAge(1) == Long.MAX_VALUE,
 				                "Threshold fallback changed");
 			    for (Item item : List.of(Items.DIAMOND, Items.COBBLESTONE, Items.STONE, Items.GOLD_INGOT)) {
 				    BlockPos pos = test.absolutePos(new BlockPos(1, 2, 1));

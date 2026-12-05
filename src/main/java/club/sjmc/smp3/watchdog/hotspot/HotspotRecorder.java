@@ -9,14 +9,27 @@ import java.util.concurrent.ThreadLocalRandom;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
 public final class HotspotRecorder {
 	public enum Kind { ENTITY, BLOCK_ENTITY, BLOCK, BLOCK_EVENT, FLUID, NEIGHBOR, SHAPE, PLAYER, ITEM }
-	record Group(String dimension, long chunk, String type, Kind kind) {}
+	record Group(String dimension, long chunk, String type, Kind kind, ChunkGroups chunkGroups) {
+		Group(String dimension, long chunk, String type, Kind kind) {
+			this(dimension, chunk, type, kind, new ChunkGroups());
+		}
+	}
+	static final class ChunkGroups {
+		@SuppressWarnings("unchecked")
+		final Object2IntOpenHashMap<Object>[] kinds = new Object2IntOpenHashMap[Kind.values().length];
+		int stamp = -1, states, pendingState;
+	}
 	private static final int MAX_SEGMENTS = 262_144;
 	private static final int MAX_GROUPS = 8192;
 	private static final int MAX_UPDATES_PER_TICK = 20_000;
 	final ArrayList<Group> groups = new ArrayList<>();
-	private final Map<Object, Long2ObjectOpenHashMap<Object2IntOpenHashMap<Object>[]>> lookup = new HashMap<>();
+	private final ArrayList<ChunkGroups> observedChunks = new ArrayList<>();
+	private final Map<Object, Long2ObjectOpenHashMap<ChunkGroups>> lookup = new HashMap<>();
 	final long[] starts = new long[MAX_SEGMENTS], ends = new long[MAX_SEGMENTS];
 	final int[] groupIds = new int[MAX_SEGMENTS], ticks = new int[MAX_SEGMENTS];
 	final boolean[] invocations = new boolean[MAX_SEGMENTS];
@@ -26,7 +39,7 @@ public final class HotspotRecorder {
 	final Instant originInstant = Instant.now();
 	final long originNanos = System.nanoTime();
 	private final long deadline;
-	private int depth, tickOffset, updates;
+	private int depth, tickOffset, updates, stamp;
 	int segments, samples, discarded, observedTicks;
 	private long resumed;
 	long finishedNanos;
@@ -53,6 +66,8 @@ public final class HotspotRecorder {
 		selected = select && !limited;
 		if (!selected)
 			return;
+		stamp++;
+		observedChunks.clear();
 		tickStarts[samples] = System.nanoTime();
 		tickOffset = segments;
 		depth = 0;
@@ -118,19 +133,24 @@ public final class HotspotRecorder {
 		segments++;
 	}
 
-	@SuppressWarnings("unchecked")
 	private int group(Object dimension, long chunk, Object type, Kind kind) {
-		var world = lookup.computeIfAbsent(dimension, ignored -> new Long2ObjectOpenHashMap<>());
-		var kinds = world.get(chunk);
-		if (kinds == null) {
-			kinds = new Object2IntOpenHashMap[Kind.values().length];
-			world.put(chunk, kinds);
+		Object key = dimension instanceof ServerLevel level ? level.dimension().identifier() : dimension;
+		var world = lookup.computeIfAbsent(key, ignored -> new Long2ObjectOpenHashMap<>());
+		ChunkGroups local = world.computeIfAbsent(chunk, ignored -> new ChunkGroups());
+		if (local.stamp != stamp && dimension instanceof ServerLevel level) {
+			local.stamp = stamp;
+			int x = (int)chunk, z = (int)(chunk >>> 32);
+			observedChunks.add(local);
+			local.pendingState = level.isPositionEntityTicking(new BlockPos(x * 16, 0, z * 16)) ? 1
+			                     : level.shouldTickBlocksAt(chunk)                              ? 2
+			                     : level.getChunkSource().getChunkNow(x, z) != null             ? 4
+			                                                                                    : 8;
 		}
-		var types = kinds[kind.ordinal()];
+		var types = local.kinds[kind.ordinal()];
 		if (types == null) {
 			types = new Object2IntOpenHashMap<>();
 			types.defaultReturnValue(-1);
-			kinds[kind.ordinal()] = types;
+			local.kinds[kind.ordinal()] = types;
 		}
 		int id = types.getInt(type);
 		if (id >= 0)
@@ -138,7 +158,7 @@ public final class HotspotRecorder {
 		if (groups.size() == MAX_GROUPS)
 			return -1;
 		id = groups.size();
-		groups.add(new Group(dimension.toString(), chunk, type.toString(), kind));
+		groups.add(new Group(key.toString(), chunk, type.toString(), kind, local));
 		types.put(type, id);
 		return id;
 	}
@@ -150,6 +170,8 @@ public final class HotspotRecorder {
 			segments = tickOffset;
 			discarded++;
 		} else {
+			for (ChunkGroups chunk : observedChunks)
+				chunk.states |= chunk.pendingState;
 			tickEnds[samples++] = System.nanoTime();
 		}
 		selected = false;

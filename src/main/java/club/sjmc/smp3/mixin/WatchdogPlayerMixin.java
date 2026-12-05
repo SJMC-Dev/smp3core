@@ -18,8 +18,7 @@ public abstract class WatchdogPlayerMixin {
 		HotspotRecorder recorder = WatchdogModule.active(player.level());
 		if (recorder == null)
 			return;
-		recorder.enter(player.level().dimension().identifier(), player.chunkPosition().pack(), "minecraft:player",
-		               HotspotRecorder.Kind.PLAYER);
+		recorder.enter(player.level(), player.chunkPosition().pack(), "minecraft:player", HotspotRecorder.Kind.PLAYER);
 	}
 
 	@Inject(method = "doTick", at = @At("RETURN"))

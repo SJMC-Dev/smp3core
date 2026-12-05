@@ -49,6 +49,10 @@ public final class HotspotChecks {
 		data.groupIds[2] = 0;
 		var result =
 		    HotspotReport.summarize(data, List.of(new HotspotReport.Pause(20, 40), new HotspotReport.Pause(35, 50)));
+		data.groups.getFirst().chunkGroups().states = 2;
+		assert HotspotReport.text(data, result, true).contains("方块运算/弱加载");
+		data.groups.getFirst().chunkGroups().states = 3;
+		assert HotspotReport.text(data, result, true).contains("状态变化：实体运算/弱加载");
 		assert result.total() == 200 && result.jvm() == 30 && result.unattributed() == 120;
 		assert result.categories().getFirst().nanos() == 30 && result.categories().getFirst().updates() == 1;
 		assert result.categories().get(1).nanos() == 20 && result.categories().get(1).maximum() == 20;

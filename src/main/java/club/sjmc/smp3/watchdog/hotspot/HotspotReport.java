@@ -117,6 +117,12 @@ public final class HotspotReport {
 
 	public static List<Component> format(HotspotRecorder data, Result result, double minimum, boolean jvmAvailable) {
 		var lines = header(data, result, jvmAvailable);
+		if (result.samples > 0)
+			lines.add(Component.literal("区块状态：")
+			              .withStyle(ChatFormatting.GRAY)
+			              .append(Component.literal("实体运算  ").withStyle(ChatFormatting.GREEN))
+			              .append(Component.literal("方块运算（弱加载）  ").withStyle(ChatFormatting.GOLD))
+			              .append(Component.literal("仅加载").withStyle(ChatFormatting.DARK_GRAY)));
 		if (result.samples == 0)
 			return List.copyOf(lines);
 		double divisor = result.samples * 1e6;
@@ -140,7 +146,8 @@ public final class HotspotReport {
 				lines.add(Component
 				              .literal(String.format(Locale.ROOT, "  %s  %.2f ms/t", position(row.group),
 				                                     row.nanos / divisor))
-				              .withStyle(ChatFormatting.GRAY));
+				              .withStyle(ChatFormatting.GRAY)
+				              .append(state(row.group)));
 			if (category.chunks.size() > 3)
 				lines.add(Component.literal("  另有 " + (category.chunks.size() - 3) + " 个区块")
 				              .withStyle(ChatFormatting.DARK_GRAY));
@@ -178,6 +185,7 @@ public final class HotspotReport {
 				for (Row row : category.chunks)
 					text.append("  ")
 					    .append(position(row.group))
+					    .append(state(row.group).getString())
 					    .append("\n    ")
 					    .append(metrics(row.nanos, row.maximum, row.updates, result))
 					    .append('\n');
@@ -230,6 +238,38 @@ public final class HotspotReport {
 			default -> group.dimension();
 		};
 		return String.format(Locale.ROOT, "%s [%d, %d]  X=%d Z=%d", dimension, x, z, x * 16, z * 16);
+	}
+
+	private static Component state(HotspotRecorder.Group group) {
+		int states = group.chunkGroups().states;
+		String text = switch (states) {
+			case 1 -> "实体运算";
+			case 2 -> "方块运算/弱加载";
+			case 4 -> "仅加载";
+			case 8 -> "未就绪";
+			case 0 -> "未记录";
+			default -> "状态变化：" + String.join("/", stateNames(states));
+		};
+		var color = switch (states) {
+			case 1 -> ChatFormatting.GREEN;
+			case 2 -> ChatFormatting.GOLD;
+			case 0, 4, 8 -> ChatFormatting.DARK_GRAY;
+			default -> ChatFormatting.YELLOW;
+		};
+		return Component.literal("  [" + text + "]").withStyle(color);
+	}
+
+	private static List<String> stateNames(int states) {
+		var names = new ArrayList<String>();
+		if ((states & 1) != 0)
+			names.add("实体运算");
+		if ((states & 2) != 0)
+			names.add("弱加载");
+		if ((states & 4) != 0)
+			names.add("仅加载");
+		if ((states & 8) != 0)
+			names.add("未就绪");
+		return names;
 	}
 
 	private static Component name(Key key) {

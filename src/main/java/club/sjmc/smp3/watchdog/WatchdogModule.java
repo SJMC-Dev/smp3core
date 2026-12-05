@@ -93,7 +93,7 @@ public final class WatchdogModule {
 			if (instance != null && entity instanceof ItemEntity item)
 				instance.cleanup.remove(item);
 		});
-		ServerTickEvents.END_SERVER_TICK.register(server -> {
+		ServerTickEvents.START_SERVER_TICK.register(server -> {
 			if (instance != null)
 				instance.cleanup.tick();
 		});
@@ -323,8 +323,9 @@ public final class WatchdogModule {
 		                     .withStyle(ChatFormatting.WHITE))
 		         .withStyle(style
 		                    -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(
-		                        "Dropped entity count per chunk: minimum age in ticking seconds.\nThe highest "
-		                        + "reached threshold applies.\nOnly entity-ticking chunks are cleaned.")))));
+		                        "Dropped entity count per chunk: minimum age in elapsed loaded seconds.\nThe highest "
+		                        + "reached threshold applies.\nAll accessible loaded chunks are covered; unloaded "
+		                        + "chunks are untouched.")))));
 		return 1;
 	}
 

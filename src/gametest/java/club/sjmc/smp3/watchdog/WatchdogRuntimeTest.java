@@ -43,6 +43,10 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class WatchdogRuntimeTest {
 	@GameTest(maxTicks = 16000)
 	public void workloads(GameTestHelper test) throws Exception {
+		if (Boolean.getBoolean("smp3.watchdog.stress")) {
+			new CleanupStress(test).run();
+			return;
+		}
 		if (!Boolean.getBoolean("smp3.watchdog.benchmark")) {
 			test.succeed();
 			return;

@@ -36,11 +36,11 @@ public record
 			return mode == Mode.WHITELIST_FIRST ? whitelist.contains(item) || !blacklist.contains(item)
 			                                    : whitelist.contains(item) && !blacklist.contains(item);
 		}
-		public int minimumAge(int count) {
+		public long minimumAge(int count) {
 			for (Rule rule : rules)
 				if (count >= rule.entitiesPerChunk())
-					return rule.minimumAgeSeconds() * 20;
-			return Integer.MAX_VALUE;
+					return rule.minimumAgeSeconds() * 1000L;
+			return Long.MAX_VALUE;
 		}
 	}
 

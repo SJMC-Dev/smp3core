@@ -29,7 +29,7 @@ public abstract class WatchdogServerLevelMixin {
 		HotspotRecorder recorder = WatchdogModule.active(level);
 		if (recorder == null)
 			return;
-		recorder.enter(level.dimension().identifier(), entity.chunkPosition().pack(),
+		recorder.enter(level, entity.chunkPosition().pack(),
 		               entity instanceof ItemEntity item ? BuiltInRegistries.ITEM.getKey(item.getItem().getItem())
 		                                                 : BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
 		               entity instanceof ItemEntity ? HotspotRecorder.Kind.ITEM : HotspotRecorder.Kind.ENTITY);
@@ -41,7 +41,7 @@ public abstract class WatchdogServerLevelMixin {
 		HotspotRecorder recorder = WatchdogModule.active(level);
 		if (recorder == null)
 			return;
-		recorder.enter(level.dimension().identifier(), entity.chunkPosition().pack(),
+		recorder.enter(level, entity.chunkPosition().pack(),
 		               entity instanceof ItemEntity item ? BuiltInRegistries.ITEM.getKey(item.getItem().getItem())
 		                                                 : BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
 		               entity instanceof ItemEntity ? HotspotRecorder.Kind.ITEM : HotspotRecorder.Kind.ENTITY);
@@ -53,8 +53,7 @@ public abstract class WatchdogServerLevelMixin {
 		HotspotRecorder recorder = WatchdogModule.active(level);
 		if (recorder == null)
 			return;
-		recorder.enter(level.dimension().identifier(), ChunkPos.pack(pos), BuiltInRegistries.BLOCK.getKey(block),
-		               HotspotRecorder.Kind.BLOCK);
+		recorder.enter(level, ChunkPos.pack(pos), BuiltInRegistries.BLOCK.getKey(block), HotspotRecorder.Kind.BLOCK);
 	}
 
 	@Inject(method = "tickFluid", at = @At("HEAD"))
@@ -63,8 +62,7 @@ public abstract class WatchdogServerLevelMixin {
 		HotspotRecorder recorder = WatchdogModule.active(level);
 		if (recorder == null)
 			return;
-		recorder.enter(level.dimension().identifier(), ChunkPos.pack(pos), BuiltInRegistries.FLUID.getKey(fluid),
-		               HotspotRecorder.Kind.FLUID);
+		recorder.enter(level, ChunkPos.pack(pos), BuiltInRegistries.FLUID.getKey(fluid), HotspotRecorder.Kind.FLUID);
 	}
 
 	@Inject(method = {"tickNonPassenger", "tickPassenger", "tickBlock", "tickFluid"}, at = @At("RETURN"))
@@ -83,8 +81,8 @@ public abstract class WatchdogServerLevelMixin {
 		HotspotRecorder recorder = WatchdogModule.active(level);
 		if (recorder == null)
 			return original.call(state, level, pos, type, data);
-		recorder.enter(level.dimension().identifier(), ChunkPos.pack(pos),
-		               BuiltInRegistries.BLOCK.getKey(state.getBlock()), HotspotRecorder.Kind.BLOCK_EVENT);
+		recorder.enter(level, ChunkPos.pack(pos), BuiltInRegistries.BLOCK.getKey(state.getBlock()),
+		               HotspotRecorder.Kind.BLOCK_EVENT);
 		try {
 			return original.call(state, level, pos, type, data);
 		} finally {

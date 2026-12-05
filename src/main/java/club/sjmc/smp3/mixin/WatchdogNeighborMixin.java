@@ -27,8 +27,8 @@ public interface WatchdogNeighborMixin {
 		HotspotRecorder recorder = WatchdogModule.active(level);
 		if (recorder == null)
 			return;
-		recorder.enter(level.dimension().identifier(), ChunkPos.pack(pos),
-		               BuiltInRegistries.BLOCK.getKey(state.getBlock()), HotspotRecorder.Kind.NEIGHBOR);
+		recorder.enter(level, ChunkPos.pack(pos), BuiltInRegistries.BLOCK.getKey(state.getBlock()),
+		               HotspotRecorder.Kind.NEIGHBOR);
 	}
 
 	@Inject(method = "executeUpdate", at = @At("RETURN"))
@@ -46,8 +46,8 @@ public interface WatchdogNeighborMixin {
 		if (recorder == null)
 			return;
 		Level level = (Level)access;
-		recorder.enter(level.dimension().identifier(), ChunkPos.pack(pos),
-		               BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()), HotspotRecorder.Kind.SHAPE);
+		recorder.enter(level, ChunkPos.pack(pos), BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()),
+		               HotspotRecorder.Kind.SHAPE);
 	}
 
 	@Inject(method = "executeShapeUpdate", at = @At("RETURN"))

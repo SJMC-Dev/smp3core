@@ -129,3 +129,23 @@ if (watchdogBaseline) {
 tasks.named('processGametestResources') {
     from('src/test/resources/dailyquests-fixture.json')
 }
+
+if (project.hasProperty('watchdogStress')) {
+    tasks.named('runGameTest') {
+        doFirst { delete(layout.buildDirectory.dir('run/gameTest/world')) }
+        systemProperty 'smp3.watchdog.stress', 'true'
+        systemProperty 'smp3.watchdog.tps', providers.gradleProperty('watchdogTps').getOrElse('20')
+        systemProperty 'smp3.watchdog.stressCases', providers.gradleProperty('watchdogStressCases').getOrElse('active32768,weak32768,border32768,distributed32768,active65536,weak65536,growth,protected,idle,cpu,report,lifecycle')
+    }
+}
+tasks.named('processGametestResources') {
+    inputs.property 'watchdogStress', project.hasProperty('watchdogStress')
+    doLast {
+        if (project.hasProperty('watchdogStress')) {
+            def target = destinationDirectory.file('fabric.mod.json').get().asFile
+            def config = new groovy.json.JsonSlurper().parse(target)
+            config.entrypoints['fabric-gametest'] = ['club.sjmc.smp3.watchdog.WatchdogRuntimeTest']
+            target.text = groovy.json.JsonOutput.toJson(config)
+        }
+    }
+}

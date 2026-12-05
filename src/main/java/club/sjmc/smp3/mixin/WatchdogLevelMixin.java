@@ -25,8 +25,7 @@ public abstract class WatchdogLevelMixin {
 			original.call(ticker);
 			return;
 		}
-		recorder.enter(level.dimension().identifier(), ChunkPos.pack(ticker.getPos()), ticker.getType(),
-		               HotspotRecorder.Kind.BLOCK_ENTITY);
+		recorder.enter(level, ChunkPos.pack(ticker.getPos()), ticker.getType(), HotspotRecorder.Kind.BLOCK_ENTITY);
 		try {
 			original.call(ticker);
 		} finally {

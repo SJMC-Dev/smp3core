@@ -18,12 +18,13 @@ abstract class BenchmarkClockMixin {
 	@WrapMethod(method = "waitUntilNextTick")
 	private void pace(Operation<Void> original) {
 		original.call();
-		if (!Boolean.getBoolean("smp3.watchdog.benchmark"))
+		if (!Boolean.getBoolean("smp3.watchdog.benchmark") && !Boolean.getBoolean("smp3.watchdog.stress"))
 			return;
-		long remaining = 50_000_000L - (System.nanoTime() - smp3$previous);
+		long interval = 1_000_000_000L / Integer.getInteger("smp3.watchdog.tps", 20);
+		long remaining = interval - (System.nanoTime() - smp3$previous);
 		while (remaining > 0) {
 			LockSupport.parkNanos(remaining);
-			remaining = 50_000_000L - (System.nanoTime() - smp3$previous);
+			remaining = interval - (System.nanoTime() - smp3$previous);
 		}
 		smp3$previous = System.nanoTime();
 	}
