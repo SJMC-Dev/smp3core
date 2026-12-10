@@ -13,7 +13,28 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 public final class HotspotRecorder {
-	public enum Kind { ENTITY, BLOCK_ENTITY, BLOCK, BLOCK_EVENT, FLUID, NEIGHBOR, SHAPE, PLAYER, ITEM }
+	public enum Kind { ENTITY, BLOCK_ENTITY, BLOCK, BLOCK_EVENT, FLUID, NEIGHBOR, SHAPE, PLAYER, ITEM, PHASE }
+	public enum Phase {
+		SERVER("服务器循环调度与回调"),
+		PACKETS("入站数据包处理"),
+		TICK("服务器调度与模组回调"),
+		FUNCTIONS("命令函数"),
+		WORLD("世界管理与回调"),
+		CHUNKS("区块管理与同步"),
+		SPAWNING("自然生物生成"),
+		RANDOM_TICKS("区块随机刻与天气"),
+		ENTITY_MANAGEMENT("实体加载与存储"),
+		CONNECTION("连接维护"),
+		PLAYERS("玩家列表维护"),
+		CHUNK_SEND("区块发送"),
+		SAVE("自动保存"),
+		ENTITIES("实体遍历与消失检查"),
+		BLOCK_ENTITIES("方块实体遍历"),
+		SCHEDULED("计划更新调度"),
+		BLOCK_EVENTS("方块事件调度");
+		public final String label;
+		Phase(String label) { this.label = label; }
+	}
 	record Group(String dimension, long chunk, String type, Kind kind, ChunkGroups chunkGroups) {
 		Group(String dimension, long chunk, String type, Kind kind) {
 			this(dimension, chunk, type, kind, new ChunkGroups());
@@ -24,82 +45,107 @@ public final class HotspotRecorder {
 		final Object2IntOpenHashMap<Object>[] kinds = new Object2IntOpenHashMap[Kind.values().length];
 		int stamp = -1, states, pendingState;
 	}
-	private static final int MAX_SEGMENTS = 262_144;
-	private static final int MAX_GROUPS = 8192;
-	private static final int MAX_UPDATES_PER_TICK = 20_000;
-	final ArrayList<Group> groups = new ArrayList<>();
-	private final ArrayList<ChunkGroups> observedChunks = new ArrayList<>();
-	private final Map<Object, Long2ObjectOpenHashMap<ChunkGroups>> lookup = new HashMap<>();
-	final long[] starts = new long[MAX_SEGMENTS], ends = new long[MAX_SEGMENTS];
-	final int[] groupIds = new int[MAX_SEGMENTS], ticks = new int[MAX_SEGMENTS];
-	final boolean[] invocations = new boolean[MAX_SEGMENTS];
-	final long[] tickStarts = new long[4096], tickEnds = new long[4096];
-	private final int[] stack = new int[128];
-	private final boolean[] first = new boolean[128];
-	final Instant originInstant = Instant.now();
-	final long originNanos = System.nanoTime();
-	private final long deadline;
-	private int depth, tickOffset, updates, stamp;
-	int segments, samples, discarded, observedTicks;
-	private long resumed;
-	long finishedNanos;
-	private boolean selected, invalid;
-	boolean limited;
-	public HotspotRecorder(int seconds) { deadline = originNanos + seconds * 1_000_000_000L; }
-
-	public Instant originInstant() { return originInstant; }
-
-	public boolean expired() {
-		finishedNanos = System.nanoTime();
-		return limited || finishedNanos >= deadline;
+	static final class Totals {
+		long nanos, maximum, updates, current, calls;
+		void commit() {
+			nanos += current;
+			maximum = Math.max(maximum, current);
+			updates += calls;
+			clear();
+		}
+		void clear() { current = calls = 0; }
 	}
+	private static final int MAX_GROUPS = 8192;
+	final ArrayList<Group> groups = new ArrayList<>();
+	final ArrayList<Totals> totals = new ArrayList<>();
+	final Map<HotspotReport.Key, Totals> categories = new HashMap<>();
+	private final ArrayList<Totals> categoryByGroup = new ArrayList<>();
+	private final Map<Object, Long2ObjectOpenHashMap<ChunkGroups>> lookup = new HashMap<>();
+	private final ArrayList<ChunkGroups> observedChunks = new ArrayList<>();
+	private final int[] stack = new int[128];
+	private final long[] histogram = new long[4096];
+	private final long duration;
+	Instant originInstant;
+	long originNanos, finishedNanos;
+	private long deadline, tickStart, resumed, tickOverhead;
+	private int depth, skippedDepth, stamp;
+	int samples, discarded, observedTicks;
+	long total, overhead, elapsed, maximum, groupOverflows, depthOverflows;
+	private boolean selected, invalid, ticking;
+
+	public HotspotRecorder(int seconds) { duration = seconds * 1_000_000_000L; }
+	public Instant originInstant() { return originInstant; }
+	public boolean expired() {
+		if (!expired(System.nanoTime()))
+			return false;
+		finishedNanos = Math.max(finishedNanos, deadline);
+		return true;
+	}
+	boolean expired(long now) { return originNanos != 0 && now >= deadline; }
 	public boolean active() { return selected && !invalid; }
 
-	public void beginTick() {
-		observedTicks++;
-		beginTick(ThreadLocalRandom.current().nextInt(10) == 0);
-	}
-
+	public void beginTick() { beginTick(ThreadLocalRandom.current().nextInt(10) == 0); }
 	void beginTick(boolean select) {
-		if (samples == tickStarts.length)
-			limited = true;
-		selected = select && !limited;
+		long now = System.nanoTime();
+		if (originNanos == 0) {
+			originNanos = now;
+			originInstant = Instant.now();
+			deadline = now + duration;
+		}
+		if (expired(now))
+			return;
+		ticking = true;
+		tickStart = now;
+		observedTicks++;
+		selected = select;
 		if (!selected)
 			return;
 		stamp++;
-		observedChunks.clear();
-		tickStarts[samples] = System.nanoTime();
-		tickOffset = segments;
-		depth = 0;
-		updates = 0;
+		depth = skippedDepth = 0;
 		invalid = false;
+		tickOverhead = 0;
+		observedChunks.clear();
+		stack[depth++] = group("", 0, Phase.SERVER.name(), Kind.PHASE);
+		resumed = now;
+		totals.get(stack[0]).calls++;
+		categoryByGroup.get(stack[0]).calls++;
 	}
 
-	// Callers enter only while active; exclusive segments account for nested updates and JVM pauses once.
+	public void phase(Object dimension, Phase phase) { enter(dimension, 0, phase.name(), Kind.PHASE); }
+
+	// Keep exclusive per-tick totals, not an ever-growing history of individual probe intervals.
 	public void enter(Object dimension, long chunk, Object type, Kind kind) {
+		if (skippedDepth > 0) {
+			skippedDepth++;
+			return;
+		}
 		long start = System.nanoTime();
-		if (++updates > MAX_UPDATES_PER_TICK || depth == stack.length) {
-			invalid = true;
-			limited = true;
-			return;
-		}
 		closeSegment(start);
-		int group = group(dimension, chunk, type, kind);
-		if (group < 0 || invalid) {
-			invalid = true;
-			limited = true;
-			return;
+		int id;
+		if (depth == stack.length) {
+			depthOverflows++;
+			id = -1;
+		} else
+			id = group(dimension, chunk, type, kind);
+		if (id < 0)
+			skippedDepth = 1;
+		else {
+			stack[depth++] = id;
+			totals.get(id).calls++;
+			categoryByGroup.get(id).calls++;
 		}
-		int token = depth++;
-		stack[token] = group;
-		first[token] = true;
 		resumed = System.nanoTime();
-		append(start, resumed, -1, false);
+		tickOverhead += resumed - start;
 	}
 
 	public void exit() {
-		// Cancellable injections from other mods can leave an unmatched return hook.
-		if (invalid || depth == 0) {
+		if (invalid)
+			return;
+		if (skippedDepth > 0) {
+			skippedDepth--;
+			return;
+		}
+		if (depth <= 1) {
 			invalid = true;
 			return;
 		}
@@ -107,37 +153,29 @@ public final class HotspotRecorder {
 		closeSegment(start);
 		depth--;
 		resumed = System.nanoTime();
-		append(start, resumed, -1, false);
+		tickOverhead += resumed - start;
 	}
 
 	private void closeSegment(long end) {
-		if (depth == 0)
-			return;
-		append(resumed, end, stack[depth - 1], first[depth - 1]);
-		first[depth - 1] = false;
-	}
-
-	private void append(long start, long end, int group, boolean invocation) {
-		if (invalid)
-			return;
-		if (segments == MAX_SEGMENTS) {
-			invalid = true;
-			limited = true;
-			return;
-		}
-		starts[segments] = start;
-		ends[segments] = end;
-		groupIds[segments] = group;
-		ticks[segments] = samples;
-		invocations[segments] = invocation;
-		segments++;
+		int id = stack[depth - 1];
+		long nanos = end - resumed;
+		totals.get(id).current += nanos;
+		categoryByGroup.get(id).current += nanos;
 	}
 
 	private int group(Object dimension, long chunk, Object type, Kind kind) {
 		Object key = dimension instanceof ServerLevel level ? level.dimension().identifier() : dimension;
 		var world = lookup.computeIfAbsent(key, ignored -> new Long2ObjectOpenHashMap<>());
-		ChunkGroups local = world.computeIfAbsent(chunk, ignored -> new ChunkGroups());
-		if (local.stamp != stamp && dimension instanceof ServerLevel level) {
+		ChunkGroups local = world.get(chunk);
+		if (local == null) {
+			if (groups.size() == MAX_GROUPS) {
+				groupOverflows++;
+				return -1;
+			}
+			local = new ChunkGroups();
+			world.put(chunk, local);
+		}
+		if (kind != Kind.PHASE && local.stamp != stamp && dimension instanceof ServerLevel level) {
 			local.stamp = stamp;
 			int x = (int)chunk, z = (int)(chunk >>> 32);
 			observedChunks.add(local);
@@ -147,33 +185,66 @@ public final class HotspotRecorder {
 			                                                                                    : 8;
 		}
 		var types = local.kinds[kind.ordinal()];
+		if (types != null) {
+			int id = types.getInt(type);
+			if (id >= 0)
+				return id;
+		}
+		if (groups.size() == MAX_GROUPS) {
+			groupOverflows++;
+			return -1;
+		}
 		if (types == null) {
 			types = new Object2IntOpenHashMap<>();
 			types.defaultReturnValue(-1);
 			local.kinds[kind.ordinal()] = types;
 		}
-		int id = types.getInt(type);
-		if (id >= 0)
-			return id;
-		if (groups.size() == MAX_GROUPS)
-			return -1;
-		id = groups.size();
+		int id = groups.size();
 		groups.add(new Group(key.toString(), chunk, type.toString(), kind, local));
+		totals.add(new Totals());
+		categoryByGroup.add(
+		    categories.computeIfAbsent(new HotspotReport.Key(type.toString(), kind), ignored -> new Totals()));
 		types.put(type, id);
 		return id;
 	}
 
 	public void endTick() {
+		if (!ticking)
+			return;
+		ticking = false;
+		long now = System.nanoTime();
+		finishedNanos = now;
+		long nanos = now - tickStart;
+		elapsed += nanos;
+		maximum = Math.max(maximum, nanos);
+		histogram[(int)Math.min(histogram.length - 1, (nanos + 249_999) / 250_000)]++;
 		if (!selected)
 			return;
-		if (invalid || depth != 0) {
-			segments = tickOffset;
+		if (invalid || depth != 1 || skippedDepth != 0) {
 			discarded++;
+			totals.forEach(Totals::clear);
+			categories.values().forEach(Totals::clear);
 		} else {
+			closeSegment(now);
+			totals.forEach(Totals::commit);
+			categories.values().forEach(Totals::commit);
 			for (ChunkGroups chunk : observedChunks)
 				chunk.states |= chunk.pendingState;
-			tickEnds[samples++] = System.nanoTime();
+			total += nanos;
+			overhead += tickOverhead;
+			samples++;
 		}
 		selected = false;
 	}
+
+	long percentile(double fraction) {
+		long target = (long)Math.ceil(observedTicks * fraction), count = 0;
+		for (int i = 0; i < histogram.length; i++) {
+			count += histogram[i];
+			if (count >= target)
+				return i == histogram.length - 1 ? maximum : i * 250_000L;
+		}
+		return 0;
+	}
+	long requestedNanos() { return duration; }
 }

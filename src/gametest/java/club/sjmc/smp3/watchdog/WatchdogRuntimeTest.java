@@ -1,5 +1,6 @@
 package club.sjmc.smp3.watchdog;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -227,7 +228,7 @@ public final class WatchdogRuntimeTest {
 
 		void start() {
 			if (profiling)
-				test.assertTrue(module.top(console, 5, 0) == 1, "Benchmark recording rejected");
+				test.assertTrue(module.record(console, 5) == 1, "Benchmark recording rejected");
 		}
 
 		// START_SERVER_TICK precedes world updates; the preceding tick's latency and cleanup are complete.
@@ -290,12 +291,22 @@ public final class WatchdogRuntimeTest {
 					case "mobs" -> "minecraft:zombie";
 					case "hoppers" -> "minecraft:hopper";
 					case "redstone" -> "minecraft:repeater";
-					case "pistons" -> "minecraft:sticky_piston  方块事件";
+					case "pistons" -> "minecraft:sticky_piston)  方块事件";
 					default -> "minecraft:cobblestone";
 				};
-				test.assertTrue(messages.stream().anyMatch(s -> s.contains(expected)) &&
-				                    messages.stream().anyMatch(s -> s.contains("X=-") && s.contains("Z=-")),
-				                "Missing workload attribution: " + expected);
+				try {
+					Path path = Path.of(messages.stream()
+					                        .filter(s -> s.startsWith("报告已保存："))
+					                        .findFirst()
+					                        .orElseThrow()
+					                        .substring("报告已保存：".length()));
+					String text = Files.readString(path);
+					test.assertTrue(text.contains(expected) && text.contains("X=-") && text.contains("Z=-"),
+					                "Missing workload attribution: " + expected);
+					Files.delete(path);
+				} catch (IOException error) {
+					throw new RuntimeException(error);
+				}
 			}
 		}
 

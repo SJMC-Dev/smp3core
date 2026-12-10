@@ -29,6 +29,7 @@
     "WatchdogPlayerMixin",
     "WatchdogServerLevelMixin",
     "WatchdogServerMixin",
+    "WatchdogChunkMixin",
     "BreedingQuestMixin",
     "TamingQuestMixin",
     "ShieldQuestMixin",

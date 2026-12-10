@@ -16,77 +16,35 @@ public final class HotspotReport {
 	record Key(String type, HotspotRecorder.Kind kind) {}
 	record Row(HotspotRecorder.Group group, long nanos, long maximum, long updates) {}
 	record Category(Key key, List<Row> chunks, long nanos, long maximum, long updates) {}
-	public record
-	    Result(List<Category> categories, int samples, long total, long jvm, long overhead, long unattributed) {}
-
-	// Aggregate each tick before taking a peak; peaks from different ticks cannot be added.
-	private static final class Totals {
-		long nanos, maximum, updates, current;
-		int tick = -1;
-		void add(int tick, long duration, boolean invocation) {
-			if (this.tick != tick) {
-				maximum = peak();
-				current = 0;
-				this.tick = tick;
-			}
-			nanos += duration;
-			current += duration;
-			if (invocation)
-				updates++;
-		}
-		long peak() { return Math.max(maximum, current); }
+	public record Result(List<Category> categories, int samples, long total, long jvm, long overhead, long difference) {
 	}
 
 	public static Result summarize(HotspotRecorder data, List<Pause> rawPauses) {
-		List<Pause> pauses = merge(rawPauses);
-		var totals = new LinkedHashMap<Key, Totals>();
 		var chunks = new LinkedHashMap<Key, List<Row>>();
-		Totals[] local = new Totals[data.groups.size()], global = new Totals[local.length];
-		for (int i = 0; i < local.length; i++) {
+		for (int i = 0; i < data.groups.size(); i++) {
 			var group = data.groups.get(i);
-			var key = new Key(group.type(), group.kind());
-			local[i] = new Totals();
-			global[i] = totals.computeIfAbsent(key, ignored -> new Totals());
-			chunks.computeIfAbsent(key, ignored -> new ArrayList<>());
-		}
-		long overhead = 0;
-		for (int i = 0; i < data.segments; i++) {
-			int group = data.groupIds[i];
-			long duration = data.ends[i] - data.starts[i] - overlap(pauses, data.starts[i], data.ends[i]);
-			if (group < 0) {
-				overhead += duration;
-				continue;
-			}
-			local[group].add(data.ticks[i], duration, data.invocations[i]);
-			global[group].add(data.ticks[i], duration, data.invocations[i]);
-		}
-		for (int i = 0; i < local.length; i++) {
-			var value = local[i];
+			var value = data.totals.get(i);
 			if (value.updates == 0)
 				continue;
-			var group = data.groups.get(i);
-			chunks.get(new Key(group.type(), group.kind()))
-			    .add(new Row(group, value.nanos, value.peak(), value.updates));
+			chunks.computeIfAbsent(new Key(group.type(), group.kind()), ignored -> new ArrayList<>())
+			    .add(new Row(group, value.nanos, value.maximum, value.updates));
 		}
-		List<Category> categories = new ArrayList<>();
+		var categories = new ArrayList<Category>();
 		long attributed = 0;
-		for (var entry : totals.entrySet()) {
+		for (var entry : data.categories.entrySet()) {
 			var value = entry.getValue();
 			attributed += value.nanos;
 			if (value.updates == 0)
 				continue;
 			var rows = chunks.get(entry.getKey());
 			rows.sort(Comparator.comparingLong(Row::nanos).reversed());
-			categories.add(new Category(entry.getKey(), List.copyOf(rows), value.nanos, value.peak(), value.updates));
+			categories.add(new Category(entry.getKey(), List.copyOf(rows), value.nanos, value.maximum, value.updates));
 		}
 		categories.sort(Comparator.comparingLong(Category::nanos).reversed());
-		long elapsed = 0, jvm = 0;
-		for (int i = 0; i < data.samples; i++) {
-			elapsed += data.tickEnds[i] - data.tickStarts[i];
-			jvm += overlap(pauses, data.tickStarts[i], data.tickEnds[i]);
-		}
-		return new Result(List.copyOf(categories), data.samples, elapsed, jvm, overhead,
-		                  Math.max(0, elapsed - jvm - attributed));
+		// GC is a wall-window overlay. Aggregated phase times retain pauses rather than guessing their attribution.
+		long jvm = overlap(merge(rawPauses), data.originNanos, data.finishedNanos);
+		return new Result(List.copyOf(categories), data.samples, data.total, jvm, data.overhead,
+		                  data.total - attributed - data.overhead);
 	}
 
 	static List<Pause> merge(List<Pause> input) {
@@ -143,11 +101,12 @@ public final class HotspotReport {
 			                          .withStyle(ChatFormatting.AQUA))
 			              .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(details))));
 			for (Row row : category.chunks.subList(0, Math.min(3, category.chunks.size())))
-				lines.add(Component
-				              .literal(String.format(Locale.ROOT, "  %s  %.2f ms/t", position(row.group),
-				                                     row.nanos / divisor))
-				              .withStyle(ChatFormatting.GRAY)
-				              .append(state(row.group)));
+				lines.add(
+				    Component
+				        .literal(
+				            String.format(Locale.ROOT, "  %s  %.2f ms/t", position(row.group), row.nanos / divisor))
+				        .withStyle(ChatFormatting.GRAY)
+				        .append(row.group.kind() == HotspotRecorder.Kind.PHASE ? Component.empty() : state(row.group)));
 			if (category.chunks.size() > 3)
 				lines.add(Component.literal("  另有 " + (category.chunks.size() - 3) + " 个区块")
 				              .withStyle(ChatFormatting.DARK_GRAY));
@@ -166,12 +125,13 @@ public final class HotspotReport {
 		var text = new StringBuilder("SMP3 性能记录  ").append(data.originInstant).append("\n");
 		for (var line : header(data, result, jvmAvailable))
 			text.append(line.getString()).append('\n');
-		text.append("耗时为服务端线程经过时间；平均值包含该类别无更新的有效采样 tick。\n")
-		    .append("峰值为单个采样 tick 内累计耗时；更新次数不是独立实体数量。\n")
-		    .append("GC 仅包含观测到的暂停；未归因包含未覆盖的游戏工作和外部延迟。\n");
+		text.append("顶部平均耗时使用全部 ticks；各项耗时使用采样 ticks。\n")
+		    .append("各项耗时不重复计算；GC 暂停与操作耗时重叠，请勿相加。\n")
+		    .append("更新次数按调用累计，同一个实体可以计入多次。\n");
+		if (data.finishedNanos - data.originNanos > data.requestedNanos())
+			text.append(String.format(Locale.ROOT, "等待最后一个 tick 完成，记录延长了 %.2f ms。\n",
+			                          (data.finishedNanos - data.originNanos - data.requestedNanos()) / 1e6));
 		if (result.samples > 0) {
-			text.append(String.format(Locale.ROOT, "探针记账开销：%.3f ms/t（包含于未归因）\n",
-			                          result.overhead / (result.samples * 1e6)));
 			for (Category category : result.categories) {
 				text.append('\n')
 				    .append(name(category.key).getString())
@@ -185,7 +145,7 @@ public final class HotspotReport {
 				for (Row row : category.chunks)
 					text.append("  ")
 					    .append(position(row.group))
-					    .append(state(row.group).getString())
+					    .append(row.group.kind() == HotspotRecorder.Kind.PHASE ? "" : state(row.group).getString())
 					    .append("\n    ")
 					    .append(metrics(row.nanos, row.maximum, row.updates, result))
 					    .append('\n');
@@ -201,25 +161,42 @@ public final class HotspotReport {
 		        .literal(String.format(Locale.ROOT, "SMP3 性能  %.1f 秒  采样 %d/%d ticks",
 				                       (data.finishedNanos - data.originNanos) / 1e9, data.samples, data.observedTicks))
 		        .withStyle(ChatFormatting.AQUA));
-		if (data.discarded > 0 || data.limited)
+		if (data.observedTicks > 0)
 			lines.add(
 			    Component
-			        .literal("记录不完整：丢弃 " + data.discarded + " ticks" + (data.limited ? "，已达到记录上限" : ""))
-			        .withStyle(ChatFormatting.YELLOW));
+			        .literal(String.format(Locale.ROOT, "平均耗时 %.2f ms/t  p95≈%.2f ms  p99≈%.2f ms  最大 %.2f ms",
+					                       data.elapsed / (data.observedTicks * 1e6), data.percentile(.95) / 1e6,
+					                       data.percentile(.99) / 1e6, data.maximum / 1e6))
+			        .withStyle(ChatFormatting.GRAY));
+		lines.add(Component
+		              .literal("GC 暂停总计：" +
+		                       (jvmAvailable ? String.format(Locale.ROOT, "%.2f ms", result.jvm / 1e6) : "不可用"))
+		              .withStyle(ChatFormatting.GRAY));
+		if (data.discarded > 0)
+			lines.add(Component.literal("有 " + data.discarded + " 个 tick 未能完成分类，整体耗时已保留。")
+			              .withStyle(ChatFormatting.YELLOW));
+		if (data.groupOverflows > 0)
+			lines.add(Component.literal("类别过多：" + data.groupOverflows + " 次更新合并到上级分类。")
+			              .withStyle(ChatFormatting.YELLOW));
+		if (data.depthOverflows > 0)
+			lines.add(Component.literal("调用层级过深：" + data.depthOverflows + " 次更新合并到上级分类。")
+			              .withStyle(ChatFormatting.YELLOW));
 		if (result.samples == 0) {
-			lines.add(Component.literal("没有有效样本，请延长记录时间").withStyle(ChatFormatting.YELLOW));
+			lines.add(Component.literal("没有采集到分类数据").withStyle(ChatFormatting.YELLOW));
 		} else {
 			double divisor = result.samples * 1e6;
 			lines.add(Component
-			              .literal(String.format(
-			                  Locale.ROOT, "平均 %.2f ms/t  GC %s  未归因 %.2f ms/t", result.total / divisor,
-			                  jvmAvailable ? String.format(Locale.ROOT, "%.2f ms/t", result.jvm / divisor) : "不可用",
-			                  result.unattributed / divisor))
+			              .literal(String.format(Locale.ROOT, "采样平均 %.2f ms/t  分析器开销 %.2f ms/t",
+			                                     result.total / divisor, result.overhead / divisor))
 			              .withStyle(ChatFormatting.GRAY));
-			if (result.samples < 20)
+			if (result.difference != 0)
 				lines.add(
-				    Component.literal("样本较少，建议延长记录时间并在卡顿期间运行").withStyle(ChatFormatting.YELLOW));
+				    Component.literal(String.format(Locale.ROOT, "未分类耗时 %.3f ms/t", result.difference / divisor))
+				        .withStyle(ChatFormatting.YELLOW));
+			if (result.samples < 20)
+				lines.add(Component.literal("采样不足 20 次，可延长记录时间。").withStyle(ChatFormatting.YELLOW));
 		}
+
 		return lines;
 	}
 
@@ -237,6 +214,8 @@ public final class HotspotReport {
 			case "minecraft:the_end" -> "末地";
 			default -> group.dimension();
 		};
+		if (group.kind() == HotspotRecorder.Kind.PHASE)
+			return dimension.isEmpty() ? "服务端" : dimension;
 		return String.format(Locale.ROOT, "%s [%d, %d]  X=%d Z=%d", dimension, x, z, x * 16, z * 16);
 	}
 
@@ -273,6 +252,8 @@ public final class HotspotReport {
 	}
 
 	private static Component name(Key key) {
+		if (key.kind == HotspotRecorder.Kind.PHASE)
+			return Component.literal(HotspotRecorder.Phase.valueOf(key.type).label);
 		String prefix = switch (key.kind) {
 			case ENTITY, PLAYER -> "entity.";
 			case ITEM -> "item.";
@@ -297,6 +278,7 @@ public final class HotspotReport {
 			case FLUID -> "计划流体 tick";
 			case NEIGHBOR -> "邻居更新";
 			case SHAPE -> "邻居形状更新";
+			case PHASE -> "耗时";
 		};
 	}
 }

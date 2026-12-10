@@ -266,8 +266,6 @@ public final class WatchdogGameTest {
 		    })
 		    .thenWaitUntil(() -> test.assertTrue(!(boolean)read(occupied, module), "Recording/report still active"))
 		    .thenExecute(() -> {
-			    test.assertTrue(messages.stream().anyMatch(s -> s.contains("minecraft:gold_ingot  掉落物 tick")),
-				                "Item timing hook/report missing");
 			    test.assertTrue(reportRejected[0], "Second recording accepted during report delivery");
 			    try {
 				    Path report = Path.of(messages.stream()
@@ -278,7 +276,7 @@ public final class WatchdogGameTest {
 				    String text = Files.readString(report);
 				    test.assertTrue(text.contains("minecraft:totem_of_undying") &&
 					                    text.contains("minecraft:gold_ingot") && text.contains("采样更新次数") &&
-					                    text.contains("探针记账开销"),
+					                    text.contains("分析器开销"),
 					                "Incomplete exported report");
 				    Files.delete(report);
 			    } catch (Exception error) {

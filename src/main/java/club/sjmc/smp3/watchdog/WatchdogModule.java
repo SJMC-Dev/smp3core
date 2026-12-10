@@ -110,14 +110,14 @@ public final class WatchdogModule {
 			current.cleanup.moved(item);
 	}
 
-	public static HotspotRecorder active(Level level) {
+	public static HotspotRecorder active(Level level) { return level instanceof ServerLevel ? active() : null; }
+
+	public static HotspotRecorder active() {
 		WatchdogModule current = instance;
 		if (current == null)
 			return null;
 		HotspotRecorder data = current.recorder;
-		if (data == null || !(level instanceof ServerLevel) || !current.server.isSameThread())
-			return null;
-		return data.active() ? data : null;
+		return data != null && data.active() && current.server.isSameThread() ? data : null;
 	}
 
 	public static void beginTick(MinecraftServer server) {
