@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import club.sjmc.smp3.Smp3Core;
-import club.sjmc.smp3.watchdog.cleanup.ItemCleanupService;
+import club.sjmc.smp3.watchdog.cleanup.CleanupScheduler;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -20,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.ItemStack;
@@ -34,7 +35,7 @@ final class CleanupStress {
 	private final GameTestHelper test;
 	private final ServerLevel level;
 	private final WatchdogModule module = WatchdogModule.current();
-	private final ItemCleanupService cleaner;
+	private final CleanupScheduler cleaner;
 	private final List<ItemEntity> items = new ArrayList<>();
 	private final List<BlockPos> blocks = new ArrayList<>();
 	private final List<Long> ticks = new ArrayList<>(), baseline = new ArrayList<>();
@@ -46,13 +47,13 @@ final class CleanupStress {
 	private volatile boolean probing;
 	private String scenario;
 	private long started, enabledAt, firstRemoval, spawned, supplied, collected, nextProgress, drainedAt;
-	private ItemCleanupService.Statistics before;
+	private CleanupScheduler.Statistics before;
 	private boolean done, enabled, cpu;
 
 	CleanupStress(GameTestHelper test) throws Exception {
 		this.test = test;
 		level = test.getLevel();
-		cleaner = (ItemCleanupService)field("cleanup").get(module);
+		cleaner = (CleanupScheduler)field("cleanup").get(module);
 		console = level.getServer().createCommandSourceStack().withSource(new CommandSource() {
 			public void sendSystemMessage(Component message) { messages.add(message.getString()); }
 			public boolean acceptsSuccess() { return true; }
@@ -78,6 +79,10 @@ final class CleanupStress {
 		                   })
 		                   .thenExecute(this::startProbe);
 		for (String name : System.getProperty("smp3.watchdog.stressCases").split(",")) {
+			if (name.equals("projectiles")) {
+				projectiles(sequence);
+				continue;
+			}
 			if (name.equals("lifecycle")) {
 				lifecycle(sequence);
 				continue;
@@ -94,6 +99,43 @@ final class CleanupStress {
 		});
 	}
 
+	private void projectiles(GameTestSequence sequence) {
+		sequence
+		    .thenExecute(() -> {
+			    clear();
+			    done = true;
+			    scenario = "projectiles";
+			    before = cleaner.statistics();
+			    var settings = WatchdogConfig.parse(WatchdogConfig.DEFAULTS.replace("false", "true")).resolve();
+			    cleaner.configure(new WatchdogConfig.Policies(policy(true).items(), settings.projectiles()));
+			    for (int i = 0; i < 128; i++)
+				    add(false);
+			    var stack = new ItemStack(Items.SNOWBALL);
+			    for (int i = 0; i < 50000; i++)
+				    level.addFreshEntity(
+				        new Snowball(level, weak.getX() + .5, weak.getY() + 6, weak.getZ() + .5, stack));
+			    test.assertTrue(cleaner.statistics().projectiles() == 50000, "Missing loaded snowballs");
+			    enabledAt = System.nanoTime();
+			    commandLatency.set(0);
+		    })
+		    .thenWaitUntil(() -> test.assertTrue(cleaner.statistics().projectiles() == 256, "Draining snowballs"))
+		    .thenExecute(() -> {
+			    var after = cleaner.statistics();
+			    test.assertTrue(after.removedProjectiles() - before.removedProjectiles() == 49744 &&
+				                    after.removedStacks() - before.removedStacks() == 1,
+				                "Incorrect mixed cleanup totals");
+			    Smp3Core.LOGGER.info("CLEANUP STRESS 50000 snowballs to 256 in {} ms, cleanup {} ms, max command {} ms",
+				                     (System.nanoTime() - enabledAt) / 1e6,
+				                     (after.processingNanos() - before.processingNanos()) / 1e6,
+				                     commandLatency.get() / 1e6);
+			    cleaner.configure(
+			        WatchdogConfig.parse(WatchdogConfig.DEFAULTS.replace("false", "true").replace("120", "1"))
+			            .resolve());
+		    })
+		    .thenWaitUntil(
+		        () -> test.assertTrue(cleaner.statistics().projectiles() == 0, "Waiting for weak chunk timeout"));
+	}
+
 	private void lifecycle(GameTestSequence sequence) {
 		var id = new UUID[1];
 		sequence
@@ -108,17 +150,17 @@ final class CleanupStress {
 		    .thenWaitUntil(
 		        () -> test.assertTrue(!level.areEntitiesLoaded(ChunkPos.pack(weak)), "Waiting for real unload"))
 		    .thenExecute(() -> {
-			    test.assertTrue(cleaner.statistics().tracked() == 0, "Unload retained item references");
+			    test.assertTrue(cleaner.statistics().trackedItems() == 0, "Unload retained item references");
 			    level.setChunkForced(center.getX() >> 4, center.getZ() >> 4, true);
 		    })
 		    .thenWaitUntil(() -> test.assertTrue(level.getEntity(id[0]) != null, "Waiting for saved item reload"))
 		    .thenExecute(() -> {
-			    test.assertTrue(cleaner.statistics().tracked() == 1, "Reload lost or duplicated membership");
+			    test.assertTrue(cleaner.statistics().trackedItems() == 1, "Reload lost or duplicated membership");
 			    var item = (ItemEntity)level.getEntity(id[0]);
 			    item.setPos(center.getX() + .5, center.getY() + 8, center.getZ() + .5);
-			    test.assertTrue(cleaner.statistics().tracked() == 1, "Cross-chunk movement duplicated membership");
+			    test.assertTrue(cleaner.statistics().trackedItems() == 1, "Cross-chunk movement duplicated membership");
 			    item.discard();
-			    test.assertTrue(cleaner.statistics().tracked() == 0, "Removal retained item references");
+			    test.assertTrue(cleaner.statistics().trackedItems() == 0, "Removal retained item references");
 			    Smp3Core.LOGGER.info("CLEANUP STRESS lifecycle passed actual unload/save/reload/move/remove");
 		    });
 	}
@@ -242,21 +284,22 @@ final class CleanupStress {
 		}
 		if (growth && activeSeconds < 6) {
 			int amount = activeSeconds < 3 ? (scenario.equals("growthOverload") ? 65536 : 4096) : 2;
-			for (int i = 0; i < amount && cleaner.statistics().tracked() < 100000; i++) {
+			for (int i = 0; i < amount && cleaner.statistics().trackedItems() < 100000; i++) {
 				add(false);
 				supplied++;
 			}
 		}
-		long removed = cleaner.statistics().removedEntities() - before.removedEntities();
+		long removed = cleaner.statistics().removedStacks() - before.removedStacks();
 		if (removed > 0 && firstRemoval == 0)
 			firstRemoval = now;
 		int target = scenario.startsWith("distributed") ? 4 * 128 : 128;
-		if ((!growth || activeSeconds >= 6) && cleaner.statistics().tracked() < target && drainedAt == 0)
+		if ((!growth || activeSeconds >= 6) && cleaner.statistics().trackedItems() < target && drainedAt == 0)
 			drainedAt = now;
-		done = scenario.equals("report") ? activeSeconds >= 6 && !(boolean)read("occupied")
-		       : scenario.equals("protected") || scenario.equals("idle")
-		           ? activeSeconds >= 4
-		           : (!growth || activeSeconds >= 6) && activeSeconds >= 2 && cleaner.statistics().tracked() < target;
+		done =
+		    scenario.equals("report") ? activeSeconds >= 6 && !(boolean)read("occupied")
+			: scenario.equals("protected") || scenario.equals("idle")
+		        ? activeSeconds >= 4
+		        : (!growth || activeSeconds >= 6) && activeSeconds >= 2 && cleaner.statistics().trackedItems() < target;
 		test.assertTrue(activeSeconds < (scenario.contains("65536") ? 180 : 90),
 		                "Cleanup exceeded 90-second acceptance ceiling: " + scenario);
 	}
@@ -265,7 +308,7 @@ final class CleanupStress {
 		var after = cleaner.statistics();
 		long[] durations = ticks.stream().mapToLong(Long::longValue).sorted().toArray();
 		long remaining = items.stream().filter(ItemEntity::isAlive).count();
-		long removed = after.removedEntities() - before.removedEntities();
+		long removed = after.removedStacks() - before.removedStacks();
 		Smp3Core.LOGGER.info(
 		    "CLEANUP STRESS {} tps={} spawned={} supplied={} remaining={} removed={} other={} firstMs={} drainMs={} "
 		        + "cleanupMs={} runs={} inspections={} baselineMeanMs={} meanMs={} p95Ms={} p99Ms={} maxMs={} "
@@ -297,9 +340,11 @@ final class CleanupStress {
 		}
 	}
 
-	private WatchdogConfig.Policy policy(boolean enabled) {
-		return new WatchdogConfig.Policy(enabled, WatchdogConfig.Mode.WHITELIST_FIRST, Set.of(Items.DIAMOND), Set.of(),
-		                                 List.of(new WatchdogConfig.Rule(128, 0)));
+	private WatchdogConfig.Policies policy(boolean enabled) {
+		return new WatchdogConfig.Policies(new WatchdogConfig.Policy<>(enabled, WatchdogConfig.Mode.WHITELIST_FIRST,
+		                                                               Set.of(Items.DIAMOND), Set.of(),
+		                                                               List.of(new WatchdogConfig.Rule(128, 0))),
+		                                   ((WatchdogConfig)read("config")).resolve().projectiles());
 	}
 	private void place(BlockPos pos, BlockState state) {
 		level.setBlockAndUpdate(pos, state);

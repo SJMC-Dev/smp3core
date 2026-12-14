@@ -7,10 +7,13 @@ import club.sjmc.smp3.watchdog.WatchdogConfig;
 public final class HotspotChecks {
 	public static void run() {
 		groupedReport();
-		var defaults = WatchdogConfig.parse(WatchdogConfig.DEFAULTS);
+		var config = WatchdogConfig.parse(WatchdogConfig.DEFAULTS);
+		var defaults = config.items();
+		assert !config.projectiles().enabled() && config.projectiles().mode() == WatchdogConfig.Mode.BLACKLIST_FIRST;
 		assert defaults.mode() == WatchdogConfig.Mode.WHITELIST_FIRST;
-		assert WatchdogConfig.parse(WatchdogConfig.DEFAULTS.replace("  \"mode\": \"whitelist-first\",\n", "")).mode() ==
-		    defaults.mode();
+		assert WatchdogConfig.parse(WatchdogConfig.DEFAULTS.replace("    \"mode\": \"whitelist-first\",\n", ""))
+		        .items()
+		        .mode() == defaults.mode();
 		assert !defaults.enabled() && defaults.rules().getFirst().entitiesPerChunk() == 256;
 		for (String invalid :
 		     List.of(WatchdogConfig.DEFAULTS.replace("false", "0"), WatchdogConfig.DEFAULTS.replace("128", "256"),

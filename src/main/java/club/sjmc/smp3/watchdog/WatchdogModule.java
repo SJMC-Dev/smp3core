@@ -16,10 +16,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParser;
 
 import club.sjmc.smp3.Smp3Core;
-import club.sjmc.smp3.watchdog.cleanup.ItemCleanupService;
+import club.sjmc.smp3.watchdog.cleanup.CleanupScheduler;
 import club.sjmc.smp3.watchdog.hotspot.HotspotRecorder;
 import club.sjmc.smp3.watchdog.hotspot.HotspotReport;
 import club.sjmc.smp3.watchdog.hotspot.JvmPauses;
@@ -36,7 +35,9 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 
 public final class WatchdogModule {
@@ -49,7 +50,7 @@ public final class WatchdogModule {
 		    thread.setDaemon(true);
 		    return thread;
 	    });
-	private final ItemCleanupService cleanup = new ItemCleanupService();
+	private final CleanupScheduler cleanup = new CleanupScheduler();
 	private final Object commitLock = new Object();
 	private volatile boolean running = true;
 	private volatile JvmPauses jvm;
@@ -58,7 +59,7 @@ public final class WatchdogModule {
 	private CommandSourceStack recipient;
 	private double minimum;
 	private boolean saveReport;
-	private ItemCleanupService.Statistics cleanupStart;
+	private CleanupScheduler.Statistics cleanupStart;
 	private WatchdogConfig config;
 
 	private WatchdogModule(MinecraftServer server) {
@@ -70,8 +71,7 @@ public final class WatchdogModule {
 
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> instance = new WatchdogModule(server));
-		ServerLifecycleEvents.SERVER_STARTED.register(
-		    server -> instance.change(server.createCommandSourceStack(), null));
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> instance.reload(server.createCommandSourceStack()));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			WatchdogModule current = instance;
 			if (current == null)
@@ -86,12 +86,12 @@ public final class WatchdogModule {
 			instance = null;
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-			if (instance != null && entity instanceof ItemEntity item)
-				instance.cleanup.add(item);
+			if (instance != null)
+				instance.cleanup.add(entity);
 		});
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-			if (instance != null && entity instanceof ItemEntity item)
-				instance.cleanup.remove(item);
+			if (instance != null && (entity instanceof ItemEntity || entity instanceof Projectile))
+				instance.cleanup.remove(entity);
 		});
 		ServerTickEvents.START_SERVER_TICK.register(server -> {
 			if (instance != null)
@@ -100,14 +100,14 @@ public final class WatchdogModule {
 		CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> {
 			WatchdogModule current = instance;
 			if (!client && current != null && current.config != null)
-				current.change(current.server.createCommandSourceStack(), null);
+				current.reload(current.server.createCommandSourceStack());
 		});
 	}
 
-	public static void moved(ItemEntity item) {
+	public static void moved(Entity entity) {
 		WatchdogModule current = instance;
-		if (current != null && item.level() instanceof ServerLevel)
-			current.cleanup.moved(item);
+		if (current != null && entity.level() instanceof ServerLevel)
+			current.cleanup.moved(entity);
 	}
 
 	public static HotspotRecorder active(Level level) { return level instanceof ServerLevel ? active() : null; }
@@ -200,7 +200,7 @@ public final class WatchdogModule {
 		return queued ? 1 : 0;
 	}
 
-	private void finish(HotspotRecorder data, ItemCleanupService.Statistics cleanupEnd) {
+	private void finish(HotspotRecorder data, CleanupScheduler.Statistics cleanupEnd) {
 		long started = System.nanoTime();
 		try {
 			List<HotspotReport.Pause> pauses = List.of();
@@ -219,17 +219,19 @@ public final class WatchdogModule {
 			var result = HotspotReport.summarize(data, pauses);
 			List<Component> lines = new ArrayList<>(HotspotReport.format(data, result, minimum, available));
 			String details = String.format(Locale.ROOT,
-			                               "记录期间清理：%d 个掉落实体 / %d 件物品\n清理耗时：共 %.3f ms"
+			                               "记录期间清理：%d 个掉落实体 / %d 件物品，%d 个投射物\n清理耗时：共 %.3f ms"
 			                                   + "\n报告计算：%.3f ms（工作线程）",
-			                               cleanupEnd.removedEntities() - cleanupStart.removedEntities(),
+			                               cleanupEnd.removedStacks() - cleanupStart.removedStacks(),
 			                               cleanupEnd.removedItems() - cleanupStart.removedItems(),
+			                               cleanupEnd.removedProjectiles() - cleanupStart.removedProjectiles(),
 			                               (cleanupEnd.processingNanos() - cleanupStart.processingNanos()) / 1e6,
 			                               (System.nanoTime() - started) / 1e6);
 			lines.add(
 			    Component
-			        .literal(String.format(Locale.ROOT, "掉落物：清理 %d 个实体，当前加载 %d 个",
-					                       cleanupEnd.removedEntities() - cleanupStart.removedEntities(),
-					                       cleanupEnd.tracked()))
+			        .literal(String.format(
+			            Locale.ROOT, "掉落物清理 %d 个，剩余 %d 个  投射物清理 %d 个，剩余 %d 个",
+			            cleanupEnd.removedStacks() - cleanupStart.removedStacks(), cleanupEnd.trackedItems(),
+			            cleanupEnd.removedProjectiles() - cleanupStart.removedProjectiles(), cleanupEnd.projectiles()))
 			        .withStyle(ChatFormatting.GRAY)
 			        .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(details)))));
 
@@ -288,51 +290,41 @@ public final class WatchdogModule {
 			source.sendFailure(Component.literal("Cleanup configuration is not loaded. Use /smp3 perf reload."));
 			return 0;
 		}
-		send(source, Component.literal("Automatic cleanup: ")
-		                 .withStyle(ChatFormatting.AQUA)
-		                 .append(Component.literal(config.enabled() ? "on" : "off")
-		                             .withStyle(config.enabled() ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
-		boolean whitelistFirst = config.mode() == WatchdogConfig.Mode.WHITELIST_FIRST;
-		send(source,
-		     Component.literal("Mode: ")
-		         .withStyle(ChatFormatting.GRAY)
-		         .append(Component.literal(whitelistFirst ? "whitelist-first" : "blacklist-first")
-		                     .withStyle(ChatFormatting.WHITE))
-		         .withStyle(style
-		                    -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(
-		                        whitelistFirst ? "Unlisted items can be cleared. Whitelist overrides blacklist."
-								               : "Unlisted items are protected. Blacklist overrides whitelist.")))));
-		send(source,
-		     Component.literal("Blacklist: " + config.blacklist().size() + " | Whitelist: " + config.whitelist().size())
-		         .withStyle(ChatFormatting.GRAY)
-		         .withStyle(style
-		                    -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(
-		                        "Configured item IDs / tags\nBlacklist: " + preview(config.blacklist()) +
-		                        "\nWhitelist: " + preview(config.whitelist()))))));
-		String rules = config.rules()
-		                   .stream()
-		                   .limit(3)
-		                   .map(rule -> ">=" + rule.entitiesPerChunk() + "/chunk: " + rule.minimumAgeSeconds() + "s")
-		                   .collect(Collectors.joining("; "));
-		send(source,
-		     Component.literal("Rules: ")
-		         .withStyle(ChatFormatting.GRAY)
-		         .append(Component
-		                     .literal(rules +
-		                              (config.rules().size() > 3 ? "; +" + (config.rules().size() - 3) + " more" : ""))
-		                     .withStyle(ChatFormatting.WHITE))
-		         .withStyle(style
-		                    -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(
-		                        "Dropped entity count per chunk: minimum age in elapsed loaded seconds.\nThe highest "
-		                        + "reached threshold applies.\nAll accessible loaded chunks are covered; unloaded "
-		                        + "chunks are untouched.")))));
+		var stats = cleanup.statistics();
+		status(source, "掉落物", config.items(), stats.trackedItems(), stats.removedStacks());
+		status(source, "投射物", config.projectiles(), stats.projectiles(), stats.removedProjectiles());
+		var chunk = cleanup.busiestProjectileChunk();
+		if (chunk != null)
+			send(source, Component
+			                 .literal("投射物最多的区块  " + chunk.dimension() + "  X " + chunk.x() + "  Z " +
+			                          chunk.z() + "  共 " + chunk.count() + " 个")
+			                 .withStyle(ChatFormatting.GOLD));
 		return 1;
 	}
 
+	private static void status(CommandSourceStack source, String name, WatchdogConfig.Section group, int count,
+	                           long removed) {
+		String mode = group.mode() == WatchdogConfig.Mode.WHITELIST_FIRST ? "白名单优先" : "黑名单优先";
+		String lists = "黑名单 " + preview(group.blacklist()) + "\n白名单 " + preview(group.whitelist());
+		send(source, Component.literal(name + "  ")
+		                 .withStyle(ChatFormatting.AQUA)
+		                 .append(Component.literal(group.enabled() ? "开启" : "关闭")
+		                             .withStyle(group.enabled() ? ChatFormatting.GREEN : ChatFormatting.GRAY))
+		                 .append(Component.literal("  " + mode + "  当前 " + count + "  已清理 " + removed)
+		                             .withStyle(ChatFormatting.WHITE))
+		                 .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(lists)))));
+		String rules = group.rules()
+		                   .stream()
+		                   .limit(3)
+		                   .map(rule -> "≥" + rule.entitiesPerChunk() + " 个 / " + rule.minimumAgeSeconds() + " 秒")
+		                   .collect(Collectors.joining("    "));
+		send(source, Component.literal(rules + (group.rules().size() > 3 ? " …" : "")).withStyle(ChatFormatting.GRAY));
+	}
+
 	private static String preview(List<String> entries) {
-		return entries.isEmpty() ? "none"
+		return entries.isEmpty() ? "无"
 		                         : entries.stream().limit(8).collect(Collectors.joining(", ")) +
-		                               (entries.size() > 8 ? ", +" + (entries.size() - 8) + " more" : "");
+		                               (entries.size() > 8 ? ", +" + (entries.size() - 8) + " 项" : "");
 	}
 
 	private static void send(CommandSourceStack source, Component line) {
@@ -344,7 +336,9 @@ public final class WatchdogModule {
 		                   false);
 	}
 
-	public int change(CommandSourceStack source, Boolean enabled) {
+	public int reload(CommandSourceStack source) { return change(source, null, false); }
+
+	public int change(CommandSourceStack source, String group, boolean enabled) {
 		source.sendSuccess(
 		    () -> Component.literal("Watchdog configuration update queued.").withStyle(ChatFormatting.GRAY), false);
 		boolean queued = submit(source, () -> {
@@ -352,21 +346,18 @@ public final class WatchdogModule {
 				boolean missing = !Files.exists(file);
 				if (!missing && Files.size(file) > 262_144)
 					throw new IOException("watchdog.json exceeds 256 KiB");
-				String text = missing ? WatchdogConfig.DEFAULTS : Files.readString(file);
-				if (enabled != null) {
-					var root = JsonParser.parseString(text).getAsJsonObject();
-					root.addProperty("enabled", enabled);
-					text = new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n";
-				}
-				WatchdogConfig next = WatchdogConfig.parse(text);
+				var root = WatchdogConfig.normalize(missing ? WatchdogConfig.DEFAULTS : Files.readString(file));
+				if (group != null)
+					root.getAsJsonObject(group).addProperty("enabled", enabled);
+				WatchdogConfig next = WatchdogConfig.parse(root);
 				var policy = server
 				                 .submit(() -> {
 					                 requireRunning();
 					                 return next.resolve();
 				                 })
 				                 .get();
-				if (enabled != null || missing)
-					write(text);
+				if (group != null || missing)
+					write(new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n");
 				requireRunning();
 				server
 				    .submit(() -> {
@@ -374,12 +365,10 @@ public final class WatchdogModule {
 						    return;
 					    config = next;
 					    cleanup.configure(policy);
-					    source.sendSuccess(()
-						                       -> Component
-						                              .literal("Watchdog configuration applied; cleanup " +
-						                                       (next.enabled() ? "on" : "off"))
-						                              .withStyle(ChatFormatting.GREEN),
-						                   false);
+					    String message = group == null ? "Watchdog configuration applied"
+						                               : "Watchdog configuration applied: " + group + " cleanup " +
+						                                     (enabled ? "on" : "off");
+					    source.sendSuccess(() -> Component.literal(message).withStyle(ChatFormatting.GREEN), false);
 				    })
 				    .get();
 			} catch (InterruptedException e) {

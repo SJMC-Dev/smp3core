@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
-import club.sjmc.smp3.watchdog.cleanup.ItemCleanupService;
+import club.sjmc.smp3.watchdog.cleanup.CleanupScheduler;
 import club.sjmc.smp3.watchdog.cleanup.CleanupChecks;
 import club.sjmc.smp3.watchdog.hotspot.HotspotRecorder;
 import club.sjmc.smp3.watchdog.hotspot.HotspotReport;
@@ -71,11 +71,12 @@ public final class WatchdogGameTest {
 		var dispatcher = test.getLevel().getServer().getCommands().getDispatcher();
 		var player = (ServerPlayer)test.makeMockServerPlayer(GameType.SURVIVAL);
 		try {
-			dispatcher.execute("smp3 perf cleanup on", player.createCommandSourceStack());
+			dispatcher.execute("smp3 perf cleanup items on", player.createCommandSourceStack());
 			throw new AssertionError("Unauthorized watchdog command accepted");
 		} catch (CommandSyntaxException expected) {
 		}
 		List<ItemEntity> items = new ArrayList<>();
+		String legacy = JsonParser.parseString(WatchdogConfig.DEFAULTS).getAsJsonObject().get("items").toString();
 		byte[][] original = new byte[1][];
 		var writable = new AtomicReference<Set<PosixFilePermission>>();
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -95,19 +96,19 @@ public final class WatchdogGameTest {
 			    try {
 				    original[0] = Files.readAllBytes(file);
 				    Files.writeString(file,
-					                  WatchdogConfig.DEFAULTS
-					                      .replace("\"blacklist\": []",
+					                  legacy
+					                      .replace("\"blacklist\":[]",
 					                               "\"blacklist\": [\"minecraft:diamond\", \"minecraft:cobblestone\"]")
-					                      .replace("\"whitelist\": []", "\"whitelist\": [\"minecraft:cobblestone\"]")
+					                      .replace("\"whitelist\":[]", "\"whitelist\": [\"minecraft:cobblestone\"]")
 					                      .replace("128", "2")
 					                      .replace("240", "60"));
 			    } catch (Exception e) {
 				    throw new RuntimeException(e);
 			    }
-			    module.change(console, true);
+			    module.change(console, "items", true);
 		    })
 		    .thenWaitUntil(()
-			                   -> test.assertTrue(((WatchdogConfig)read(configField, module)).enabled(),
+			                   -> test.assertTrue(((WatchdogConfig)read(configField, module)).items().enabled(),
 			                                      "Waiting for enabled cleanup"))
 		    .thenExecute(() -> {
 			    try {
@@ -117,14 +118,14 @@ public final class WatchdogGameTest {
 					                "Cleanup status command failed");
 				    test.assertTrue(read(configField, module) == active && Files.readString(file).equals(saved),
 					                "Status command changed configuration");
-				    test.assertTrue(messages.stream().anyMatch(line -> line.contains("Automatic cleanup: on")) &&
-					                    messages.stream().anyMatch(line -> line.contains(">=2/chunk: 60s")),
+				    test.assertTrue(messages.stream().anyMatch(line -> line.contains("掉落物  开启")) &&
+					                    messages.stream().anyMatch(line -> line.contains("≥2 个 / 60 秒")),
 					                "Status does not show the applied configuration");
 			    } catch (Exception e) {
 				    throw new RuntimeException(e);
 			    }
 
-			    var policy = ((WatchdogConfig)read(configField, module)).resolve();
+			    var policy = ((WatchdogConfig)read(configField, module)).resolve().items();
 			    test.assertTrue(!policy.eligible(Items.DIAMOND) && policy.eligible(Items.COBBLESTONE) &&
 				                    policy.eligible(Items.STONE),
 				                "List precedence changed");
@@ -133,12 +134,12 @@ public final class WatchdogGameTest {
 					                                                    : new boolean[] {false, false, true, false};
 				    for (int mask = 0; mask < 4; mask++) {
 					    boolean black = (mask & 1) != 0, white = (mask & 2) != 0;
-					    String json = WatchdogConfig.DEFAULTS.replace("whitelist-first", mode)
-						                  .replace("\"blacklist\": []",
+					    String json = legacy.replace("whitelist-first", mode)
+						                  .replace("\"blacklist\":[]",
 						                           "\"blacklist\": " + (black ? "[\"#minecraft:planks\"]" : "[]"))
-						                  .replace("\"whitelist\": []",
+						                  .replace("\"whitelist\":[]",
 						                           "\"whitelist\": " + (white ? "[\"minecraft:oak_planks\"]" : "[]"));
-					    var tagged = WatchdogConfig.parse(json).resolve();
+					    var tagged = WatchdogConfig.parse(json).resolve().items();
 					    test.assertTrue(tagged.eligible(Items.OAK_PLANKS) == expected[mask],
 						                "Mode/item/tag precedence: " + mode + "/" + mask);
 					    test.assertTrue(tagged.eligible(Items.BIRCH_PLANKS) ==
@@ -175,27 +176,33 @@ public final class WatchdogGameTest {
 			    test.assertTrue(!items.get(0).isRemoved() && !items.get(2).isRemoved() && !items.get(3).isRemoved(),
 				                "Cleanup removed protected, young or non-expiring item");
 			    try {
-				    var json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+				    var root = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+				    var json = root.getAsJsonObject("items");
 				    json.addProperty("mode", "blacklist-first");
 				    json.add("whitelist", JsonParser.parseString("[\"minecraft:stone\"]"));
 				    json.getAsJsonArray("rules").get(0).getAsJsonObject().addProperty("minimumAgeSeconds", 0);
-				    Files.writeString(file, json.toString());
+				    Files.writeString(file, root.toString());
 			    } catch (Exception e) {
 				    throw new RuntimeException(e);
 			    }
-			    module.change(console, null);
+			    module.reload(console);
 		    })
 		    .thenWaitUntil(()
-			                   -> test.assertTrue(((WatchdogConfig)read(configField, module)).mode() ==
+			                   -> test.assertTrue(((WatchdogConfig)read(configField, module)).items().mode() ==
 			                                          WatchdogConfig.Mode.BLACKLIST_FIRST,
 			                                      "Mode reload pending"))
 		    .thenWaitUntil(() -> test.assertTrue(items.get(2).isRemoved(), "Reloaded mode/lists/age did not apply"))
 		    .thenExecute(() -> {
 			    test.assertTrue(!items.get(0).isRemoved() && !items.get(3).isRemoved(),
 				                "Reload removed protected items");
-			    module.change(console, false);
-			    module.change(console, true);
-			    module.change(console, false);
+			    module.change(console, "items", false);
+			    try {
+				    dispatcher.execute("smp3 perf cleanup projectiles on", console);
+			    } catch (CommandSyntaxException e) {
+				    throw new AssertionError(e);
+			    }
+			    module.change(console, "items", true);
+			    module.change(console, "items", false);
 		    })
 		    .thenWaitUntil(()
 			                   -> test.assertTrue(messages.stream().filter(s -> s.endsWith("cleanup off")).count() == 2,
@@ -209,7 +216,7 @@ public final class WatchdogGameTest {
 						    Files.setPosixFilePermissions(file.getParent(), writable.get());
 						    writable.set(null);
 					    } else
-						    module.change(console, true);
+						    module.change(console, "items", true);
 				    }
 			    } catch (Exception e) {
 				    throw new RuntimeException(e);
@@ -224,23 +231,25 @@ public final class WatchdogGameTest {
 			    try {
 				    if (writable.get() != null)
 					    Files.setPosixFilePermissions(file.getParent(), writable.get());
-				    test.assertTrue(!((WatchdogConfig)read(configField, module)).enabled(),
+				    test.assertTrue(!((WatchdogConfig)read(configField, module)).items().enabled(),
 					                "Write failure changed runtime state");
 				    messages.clear();
-				    test.assertTrue(!WatchdogConfig.parse(Files.readString(file)).enabled(),
+				    var disk = WatchdogConfig.parse(Files.readString(file));
+				    test.assertTrue(!disk.items().enabled() && disk.projectiles().enabled(),
 					                "Toggle was not persisted");
-				    Files.writeString(file, "{}");
+				    Files.writeString(
+				        file, WatchdogConfig.DEFAULTS.replace("minecraft:snowball", "minecraft:unknown_projectile"));
 			    } catch (Exception e) {
 				    throw new RuntimeException(e);
 			    }
-			    module.change(console, null);
+			    module.reload(console);
 		    })
 		    .thenWaitUntil(()
 			                   -> test.assertTrue(
 		                           messages.stream().anyMatch(s -> s.startsWith("Watchdog configuration unchanged:")),
 		                           "Invalid reload did not report failure"))
 		    .thenExecute(() -> {
-			    test.assertTrue(!((WatchdogConfig)read(configField, module)).enabled(),
+			    test.assertTrue(((WatchdogConfig)read(configField, module)).projectiles().enabled(),
 				                "Invalid reload changed runtime state");
 			    BlockPos pos = test.absolutePos(new BlockPos(1, 2, 1));
 			    var totem = new ItemEntity(test.getLevel(), pos.getX() + .5, pos.getY(), pos.getZ() + .5,
@@ -283,9 +292,8 @@ public final class WatchdogGameTest {
 				    throw new RuntimeException(error);
 			    }
 			    items.forEach(ItemEntity::discard);
-			    var ordered = new ItemCleanupService();
-			    ordered.configure(new WatchdogConfig.Policy(true, WatchdogConfig.Mode.WHITELIST_FIRST, Set.of(),
-				                                            Set.of(), List.of(new WatchdogConfig.Rule(3, 0))));
+			    var ordered = new CleanupScheduler();
+			    ordered.configure(CleanupChecks.policy(3, 0));
 			    List<ItemEntity> candidates = new ArrayList<>();
 			    for (int i = 0; i < 3; i++) {
 				    BlockPos pos = test.absolutePos(new BlockPos(1, 2, 1));
@@ -314,11 +322,12 @@ public final class WatchdogGameTest {
 			    } catch (Exception e) {
 				    throw new RuntimeException(e);
 			    }
-			    module.change(console, null);
+			    module.reload(console);
 		    })
-		    .thenWaitUntil(()
-			                   -> test.assertTrue(((WatchdogConfig)read(configField, module)).blacklist().isEmpty(),
-			                                      "Config restore pending"))
+		    .thenWaitUntil(
+		        ()
+		            -> test.assertTrue(((WatchdogConfig)read(configField, module)).items().blacklist().isEmpty(),
+					                   "Config restore pending"))
 		    .thenSucceed();
 	}
 

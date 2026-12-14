@@ -12,7 +12,7 @@ import java.util.Locale;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 import club.sjmc.smp3.Smp3Core;
-import club.sjmc.smp3.watchdog.cleanup.ItemCleanupService;
+import club.sjmc.smp3.watchdog.cleanup.CleanupScheduler;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -103,14 +103,14 @@ public final class WatchdogRuntimeTest {
 		final List<Long> ticks = new ArrayList<>();
 		final List<String> messages = new ArrayList<>();
 		final Field occupied, recorder, config, age;
-		final ItemCleanupService cleaner;
+		final CleanupScheduler cleaner;
 		final CommandSourceStack console;
 		byte[] original;
 		String scenario;
 		boolean cleanup, profiling, measuring, populated;
 		int repeat, generated, workloadTicks;
 		long remaining;
-		ItemCleanupService.Statistics before, after;
+		CleanupScheduler.Statistics before, after;
 
 		Workload(GameTestHelper test) throws Exception {
 			this.test = test;
@@ -119,7 +119,7 @@ public final class WatchdogRuntimeTest {
 			recorder = field(WatchdogModule.class, "recorder");
 			config = field(WatchdogModule.class, "config");
 			age = field(ItemEntity.class, "age");
-			cleaner = (ItemCleanupService)read(field(WatchdogModule.class, "cleanup"), module);
+			cleaner = (CleanupScheduler)read(field(WatchdogModule.class, "cleanup"), module);
 			console = level.getServer().createCommandSourceStack().withSource(new CommandSource() {
 				public void sendSystemMessage(Component message) { messages.add(message.getString()); }
 				public boolean acceptsSuccess() { return true; }
@@ -166,7 +166,7 @@ public final class WatchdogRuntimeTest {
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}
-			module.change(console, cleanup);
+			module.change(console, "items", cleanup);
 		}
 
 		void populate() {
@@ -281,7 +281,7 @@ public final class WatchdogRuntimeTest {
 			        + "remaining=%d removed=%d quantity=%d cleanupMs=%.3f",
 			    scenario, cleanup, profiling, Boolean.getBoolean("smp3.watchdog.baseline"), repeat,
 			    Arrays.stream(sorted).average().orElseThrow() / 1e6, sorted[94] / 1e6, sorted[98] / 1e6, remaining,
-			    after.removedEntities() - before.removedEntities(), after.removedItems() - before.removedItems(),
+			    after.removedStacks() - before.removedStacks(), after.removedItems() - before.removedItems(),
 			    (after.processingNanos() - before.processingNanos()) / 1e6);
 			Smp3Core.LOGGER.info(result);
 			if (profiling) {
@@ -313,7 +313,7 @@ public final class WatchdogRuntimeTest {
 		boolean occupied() { return (boolean)read(occupied, module); }
 		boolean recording() { return read(recorder, module) != null; }
 		boolean configured(boolean enabled) {
-			return ((WatchdogConfig)read(config, module)).enabled() == enabled &&
+			return ((WatchdogConfig)read(config, module)).items().enabled() == enabled &&
 			    messages.stream().anyMatch(s -> s.startsWith("Watchdog configuration applied"));
 		}
 
@@ -346,7 +346,7 @@ public final class WatchdogRuntimeTest {
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}
-			module.change(console, null);
+			module.reload(console);
 		}
 	}
 

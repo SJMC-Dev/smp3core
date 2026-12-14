@@ -1,16 +1,37 @@
 {
-  "enabled": false,
-  "mode": "whitelist-first",
-  "blacklist": [],
-  "whitelist": [],
-  "rules": [
-    {
-      "entitiesPerChunk": 128,
-      "minimumAgeSeconds": 240
-    },
-    {
-      "entitiesPerChunk": 256,
-      "minimumAgeSeconds": 120
-    }
-  ]
+  "items": {
+    "enabled": false,
+    "mode": "whitelist-first",
+    "blacklist": [],
+    "whitelist": [],
+    "rules": [
+      {
+        "entitiesPerChunk": 128,
+        "minimumAgeSeconds": 240
+      },
+      {
+        "entitiesPerChunk": 256,
+        "minimumAgeSeconds": 120
+      }
+    ]
+  },
+  "projectiles": {
+    "enabled": false,
+    "mode": "blacklist-first",
+    "blacklist": [],
+    "whitelist": [
+      "minecraft:snowball",
+      "minecraft:llama_spit"
+    ],
+    "rules": [
+      {
+        "entitiesPerChunk": 1,
+        "minimumAgeSeconds": 120
+      },
+      {
+        "entitiesPerChunk": 257,
+        "minimumAgeSeconds": 0
+      }
+    ]
+  }
 }

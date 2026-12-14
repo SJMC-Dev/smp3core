@@ -9,6 +9,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -17,7 +19,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 public final class CleanupChecks {
 	public static void run(GameTestHelper test) {
 		var now = new AtomicLong();
-		var service = new ItemCleanupService(now::get);
+		var service = new CleanupScheduler(now::get);
 		var pos = test.absolutePos(new BlockPos(1, 2, 1));
 		var item = item(test, pos);
 		service.configure(policy(1, 2));
@@ -51,13 +53,13 @@ public final class CleanupChecks {
 		var other = item(test, pos.offset(16, 0, 0));
 		for (int i = 0; i < 128; i++)
 			service.add(i == 0 ? other : item(test, pos.offset(16, 0, 0)));
-		long removedBefore = service.statistics().removedEntities();
-		for (int i = 0; i < 10 && service.statistics().tracked() >= 256; i++) {
+		long removedBefore = service.statistics().removedStacks();
+		for (int i = 0; i < 10 && service.statistics().trackedItems() >= 256; i++) {
 			now.addAndGet(200_000_000L);
 			service.tick();
 		}
-		test.assertTrue(service.statistics().removedEntities() - removedBefore > 32 &&
-		                    service.statistics().tracked() == 254,
+		test.assertTrue(service.statistics().removedStacks() - removedBefore > 32 &&
+		                    service.statistics().trackedItems() == 254,
 		                "Global batches did not drain both chunks to threshold");
 		test.assertTrue(other.isRemoved(), "Second chunk was starved");
 		service.clear();
@@ -89,19 +91,51 @@ public final class CleanupChecks {
 		service.moved(moved);
 		now.addAndGet(200_000_000L);
 		service.tick();
-		test.assertTrue(service.statistics().tracked() == 2 && !moved.isRemoved(),
+		test.assertTrue(service.statistics().trackedItems() == 2 && !moved.isRemoved(),
 		                "Movement did not update density before deletion");
-		service.configure(new WatchdogConfig.Policy(false, WatchdogConfig.Mode.WHITELIST_FIRST, Set.of(), Set.of(),
-		                                            List.of(new WatchdogConfig.Rule(1, 0))));
+		service.configure(WatchdogConfig.parse(WatchdogConfig.DEFAULTS).resolve());
 		now.addAndGet(200_000_000L);
 		service.tick();
 		test.assertTrue(!moved.isRemoved(), "Disable retained an active deletion decision");
 		service.clear();
+
+		var egg = new ThrownEgg(test.getLevel(), pos.getX(), pos.getY(), pos.getZ(), new ItemStack(Items.EGG));
+		service.add(egg);
+		var stone = item(test, pos);
+		service.add(stone);
+		var oldest =
+		    new Snowball(test.getLevel(), pos.getX() + 16, pos.getY(), pos.getZ(), new ItemStack(Items.SNOWBALL));
+		service.add(oldest);
+		now.addAndGet(1_000_000_000L);
+		for (int i = 0; i < 299; i++)
+			service.add(
+			    new Snowball(test.getLevel(), pos.getX(), pos.getY(), pos.getZ(), new ItemStack(Items.SNOWBALL)));
+		oldest.setPos(pos.getX(), pos.getY(), pos.getZ());
+		service.moved(oldest);
+		var enabled = WatchdogConfig.DEFAULTS.replace("false", "true");
+		service.configure(WatchdogConfig.parse(enabled).resolve());
+		for (int i = 0; i < 10 && service.statistics().projectiles() > 256; i++) {
+			service.tick();
+			now.addAndGet(200_000_000L);
+		}
+		test.assertTrue(service.statistics().projectiles() == 256 && service.statistics().removedProjectiles() == 44 &&
+		                    oldest.isRemoved() && !stone.isRemoved() && !egg.isRemoved() &&
+		                    service.busiestProjectileChunk().count() == 256,
+		                "Mixed chunk counts or projectile threshold changed");
+		service.configure(WatchdogConfig.parse(enabled.replace("minecraft:snowball", "minecraft:egg")).resolve());
+		test.assertTrue(service.statistics().projectiles() == 1, "Reload did not reindex loaded projectiles");
+		now.addAndGet(120_000_000_000L);
+		service.tick();
+		test.assertTrue(egg.isRemoved() && service.statistics().removedProjectiles() == 45,
+		                "Projectile timeout or reload protection failed");
+		service.clear();
 	}
 
-	private static WatchdogConfig.Policy policy(int count, int age) {
-		return new WatchdogConfig.Policy(true, WatchdogConfig.Mode.WHITELIST_FIRST, Set.of(Items.DIAMOND), Set.of(),
-		                                 List.of(new WatchdogConfig.Rule(count, age)));
+	public static WatchdogConfig.Policies policy(int count, int age) {
+		return new WatchdogConfig.Policies(new WatchdogConfig.Policy<>(true, WatchdogConfig.Mode.WHITELIST_FIRST,
+		                                                               Set.of(Items.DIAMOND), Set.of(),
+		                                                               List.of(new WatchdogConfig.Rule(count, age))),
+		                                   WatchdogConfig.parse(WatchdogConfig.DEFAULTS).resolve().projectiles());
 	}
 
 	private static ItemEntity item(GameTestHelper test, BlockPos pos) {

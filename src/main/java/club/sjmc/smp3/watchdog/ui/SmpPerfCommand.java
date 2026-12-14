@@ -44,12 +44,17 @@ public final class SmpPerfCommand {
 		                                      IntegerArgumentType.getInteger(context, "durationSeconds")))))
 		    .then(Commands.literal("cleanup")
 		              .executes(context -> WatchdogModule.current().status(context.getSource()))
-		              .then(Commands.literal("on").executes(
-		                  context -> WatchdogModule.current().change(context.getSource(), true)))
-		              .then(Commands.literal("off").executes(
-		                  context -> WatchdogModule.current().change(context.getSource(), false))))
-		    .then(Commands.literal("reload").executes(
-		        context -> WatchdogModule.current().change(context.getSource(), null)));
+		              .then(toggle("items"))
+		              .then(toggle("projectiles")))
+		    .then(Commands.literal("reload").executes(context -> WatchdogModule.current().reload(context.getSource())));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> toggle(String group) {
+		return Commands.literal(group)
+		    .then(Commands.literal("on").executes(
+		        context -> WatchdogModule.current().change(context.getSource(), group, true)))
+		    .then(Commands.literal("off").executes(
+		        context -> WatchdogModule.current().change(context.getSource(), group, false)));
 	}
 
 	private static boolean allowed(CommandSourceStack source) {
