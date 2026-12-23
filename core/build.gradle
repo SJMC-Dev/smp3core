@@ -38,6 +38,10 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
+	// 本地多模块：anvilcraft 随 smp3 以 Jar-in-Jar 内嵌分发
+	implementation project(path: ':anvil-craft')
+	include(project(path: ':anvil-craft'))
+
 	// SGUI：界面库，随模组内嵌分发
 	implementation include("eu.pb4:sgui:${project.sgui_version}")
 

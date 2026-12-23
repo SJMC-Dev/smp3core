@@ -12,3 +12,4 @@ pluginManagement {
 rootProject.name = 'smp3'
 
 include 'core'
+include 'anvil-craft'

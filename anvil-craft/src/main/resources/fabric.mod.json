@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "anvilcraft",
+	"version": "${version}",
+	"name": "AnvilCraft",
+	"description": "SMP3 的铁砧工艺模块：以铁砧为核心的生存拓展。",
+	"authors": [
+		"SJMC"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"club.sjmc.anvilcraft.AnvilCraft"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"fabric-api": "*",
+		"minecraft": "~26.3",
+		"java": ">=25"
+	},
+	"custom": {
+		"modmenu": {
+			"badges": [
+				"library"
+			]
+		}
+	}
+}
