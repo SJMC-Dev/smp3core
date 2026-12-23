@@ -33,7 +33,7 @@ jobs:
         with:
           name: smp3-jar
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
-            !build/libs/*-dev.jar
+            core/build/libs/*.jar
+            !core/build/libs/*-sources.jar
+            !core/build/libs/*-dev.jar
           if-no-files-found: error

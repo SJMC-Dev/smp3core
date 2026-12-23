@@ -37,7 +37,7 @@ Minecraft 26.3 / Fabric Loader 0.19.5 / Java 25 SMP3 核心模组，提供商店
 ./gradlew runClientGameTest
 ```
 
-`build` 包含规则验证与 Fabric 服务端 GameTest。客户端 GameTest 在图形会话中单独运行。产物为 `build/libs/smp3-*.jar`。
+`build` 包含规则验证与 Fabric 服务端 GameTest。客户端 GameTest 在图形会话中单独运行。产物为 `core/build/libs/smp3-*.jar`。
 
 Java 格式配置为 `.clang-format`，使用 clang-format 23；执行 `./gradlew checkJavaFormat` 检查，使用 `clang-format -i <文件>` 格式化编辑过的 Java 文件。
 
@@ -45,10 +45,10 @@ Java 格式配置为 `.clang-format`，使用 clang-format 23；执行 `./gradle
 
 | 目录 | 内容 |
 | --- | --- |
-| `src/main` | 服务端功能、公共消息与发布资源 |
-| `src/client` | 客户端 HUD、动画状态与显示设置 |
-| `src/test` | Java 原生断言：任务规则、经济恢复、日期与公告校验、模块依赖边界 |
-| `src/gametest` | Fabric 服务端与客户端集成测试：事件、GUI、存档、HUD 同步、面板交互与实际截图 |
+| `core/src/main` | 服务端功能、公共消息与发布资源 |
+| `core/src/client` | 客户端 HUD、动画状态与显示设置 |
+| `core/src/test` | Java 原生断言：任务规则、经济恢复、日期与公告校验、模块依赖边界 |
+| `core/src/gametest` | Fabric 服务端与客户端集成测试：事件、GUI、存档、HUD 同步、面板交互与实际截图 |
 
 测试代码和测试模组元数据不进入发布 JAR。
 
