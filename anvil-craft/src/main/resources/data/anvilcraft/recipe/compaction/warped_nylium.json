@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:compaction",
+  "input_a": "minecraft:warped_wart_block",
+  "input_b": "minecraft:netherrack",
+  "result": "minecraft:warped_nylium"
+}

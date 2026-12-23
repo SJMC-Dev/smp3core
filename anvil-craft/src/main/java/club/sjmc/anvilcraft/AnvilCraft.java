@@ -3,6 +3,8 @@ package club.sjmc.anvilcraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import club.sjmc.anvilcraft.compaction.CompactionRecipes;
+
 import net.fabricmc.api.ModInitializer;
 
 public final class AnvilCraft implements ModInitializer {
@@ -11,6 +13,7 @@ public final class AnvilCraft implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		CompactionRecipes.register();
 		LOGGER.info("[AnvilCraft] 初始化完成");
 	}
 }
