@@ -4,6 +4,7 @@ import club.sjmc.anvilcraft.AnvilCraft;
 import club.sjmc.anvilcraft.blocksmash.BlockSmashRecipe;
 import club.sjmc.anvilcraft.compaction.BlockMatcher;
 import club.sjmc.anvilcraft.compaction.CompactionRecipe;
+import club.sjmc.anvilcraft.daub.DaubRecipe;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.HolderLookup;
@@ -47,6 +48,16 @@ public final class AnvilRecipeValidator {
 			String error = validate(recipe.input(), blocks, true);
 			if (error != null)
 				return "input " + error;
+			error = validate(recipe.result(), blocks, false);
+			return error == null ? null : "result " + error;
+		}
+		if (holder.value() instanceof DaubRecipe recipe) {
+			String error = validate(recipe.medium(), blocks, true);
+			if (error != null)
+				return "medium " + error;
+			error = validate(recipe.target(), blocks, true);
+			if (error != null)
+				return "target " + error;
 			error = validate(recipe.result(), blocks, false);
 			return error == null ? null : "result " + error;
 		}
