@@ -4,11 +4,13 @@ import com.mojang.serialization.Codec;
 
 import io.netty.buffer.ByteBuf;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,5 +38,20 @@ public record BlockMatcher(Identifier id, boolean tag) {
 
 	public BlockState state() {
 		return BuiltInRegistries.BLOCK.getOptional(id).map(Block::defaultBlockState).orElse(null);
+	}
+
+	public String validationError(HolderLookup.RegistryLookup<Block> blocks, boolean allowTag) {
+		if (tag) {
+			if (!allowTag)
+				return "result must be a block ID, not a tag: " + serialize(this);
+			var values = blocks.get(TagKey.create(Registries.BLOCK, id));
+			if (values.isEmpty())
+				return "unknown block tag: " + serialize(this);
+			if (values.get().size() == 0)
+				return "empty block tag: " + serialize(this);
+			return null;
+		}
+		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id);
+		return blocks.get(key).isPresent() ? null : "unknown block: " + serialize(this);
 	}
 }
