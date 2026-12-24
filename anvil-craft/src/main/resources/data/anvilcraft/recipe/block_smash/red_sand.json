@@ -1,0 +1,5 @@
+{
+  "type": "anvilcraft:block_smash",
+  "input": "minecraft:granite",
+  "result": "minecraft:red_sand"
+}

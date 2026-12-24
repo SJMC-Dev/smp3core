@@ -1,0 +1,5 @@
+{
+  "type": "anvilcraft:block_smash",
+  "input": "minecraft:deepslate_bricks",
+  "result": "minecraft:cracked_deepslate_bricks"
+}

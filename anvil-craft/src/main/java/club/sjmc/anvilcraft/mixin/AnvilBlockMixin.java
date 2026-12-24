@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import club.sjmc.anvilcraft.blocksmash.BlockSmashHandler;
 import club.sjmc.anvilcraft.compaction.CompactionHandler;
 
 import net.minecraft.core.BlockPos;
@@ -19,7 +20,9 @@ public abstract class AnvilBlockMixin {
 	@Inject(method = "onLand", at = @At("HEAD"))
 	private void anvilcraft$compact(Level level, BlockPos pos, BlockState state, BlockState oldState,
 	                                FallingBlockEntity entity, CallbackInfo callback) {
-		if (level instanceof ServerLevel serverLevel)
-			CompactionHandler.tryCompact(serverLevel, pos);
+		if (!(level instanceof ServerLevel serverLevel))
+			return;
+		if (!CompactionHandler.tryCompact(serverLevel, pos))
+			BlockSmashHandler.trySmash(serverLevel, pos);
 	}
 }

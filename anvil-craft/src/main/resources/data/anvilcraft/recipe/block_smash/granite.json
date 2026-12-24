@@ -1,0 +1,5 @@
+{
+  "type": "anvilcraft:block_smash",
+  "input": "minecraft:polished_granite",
+  "result": "minecraft:granite"
+}
