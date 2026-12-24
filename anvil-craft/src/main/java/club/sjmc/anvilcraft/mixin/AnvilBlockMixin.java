@@ -5,9 +5,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import club.sjmc.anvilcraft.blocksmash.BlockSmashHandler;
 import club.sjmc.anvilcraft.compaction.CompactionHandler;
 import club.sjmc.anvilcraft.daub.DaubHandler;
+import club.sjmc.anvilcraft.blocksmash.BlockSmashHandler;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;

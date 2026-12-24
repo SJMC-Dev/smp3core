@@ -3,7 +3,7 @@ package club.sjmc.anvilcraft.daub;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import club.sjmc.anvilcraft.compaction.BlockMatcher;
+import club.sjmc.anvilcraft.recipe.BlockMatcher;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;

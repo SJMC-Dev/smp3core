@@ -1,4 +1,4 @@
-package club.sjmc.anvilcraft.compaction;
+package club.sjmc.anvilcraft.recipe;
 
 import com.mojang.serialization.Codec;
 

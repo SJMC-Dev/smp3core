@@ -1,10 +1,9 @@
 package club.sjmc.anvilcraft.recipe;
 
 import club.sjmc.anvilcraft.AnvilCraft;
-import club.sjmc.anvilcraft.blocksmash.BlockSmashRecipe;
-import club.sjmc.anvilcraft.compaction.BlockMatcher;
 import club.sjmc.anvilcraft.compaction.CompactionRecipe;
 import club.sjmc.anvilcraft.daub.DaubRecipe;
+import club.sjmc.anvilcraft.blocksmash.BlockSmashRecipe;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.HolderLookup;

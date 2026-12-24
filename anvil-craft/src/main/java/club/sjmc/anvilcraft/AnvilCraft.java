@@ -3,10 +3,10 @@ package club.sjmc.anvilcraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import club.sjmc.anvilcraft.blocksmash.BlockSmashRecipes;
 import club.sjmc.anvilcraft.compaction.CompactionRecipes;
 import club.sjmc.anvilcraft.daub.DaubRecipes;
 import club.sjmc.anvilcraft.recipe.AnvilRecipeValidator;
+import club.sjmc.anvilcraft.blocksmash.BlockSmashRecipes;
 
 import net.fabricmc.api.ModInitializer;
 
