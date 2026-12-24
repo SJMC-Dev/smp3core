@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:item_inject",
+  "ingredient": "minecraft:gold_ingot",
+  "target": "minecraft:blackstone",
+  "result": "minecraft:gilded_blackstone"
+}

@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:item_inject",
+  "ingredient": "minecraft:raw_iron_block",
+  "target": "minecraft:deepslate",
+  "result": "minecraft:deepslate_iron_ore"
+}

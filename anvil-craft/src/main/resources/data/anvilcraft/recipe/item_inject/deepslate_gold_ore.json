@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:item_inject",
+  "ingredient": "minecraft:raw_gold_block",
+  "target": "minecraft:deepslate",
+  "result": "minecraft:deepslate_gold_ore"
+}

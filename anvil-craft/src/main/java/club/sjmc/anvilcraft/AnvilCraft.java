@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import club.sjmc.anvilcraft.compaction.CompactionRecipes;
 import club.sjmc.anvilcraft.daub.DaubRecipes;
+import club.sjmc.anvilcraft.iteminject.ItemInjectRecipes;
 import club.sjmc.anvilcraft.recipe.AnvilRecipeValidator;
 import club.sjmc.anvilcraft.blocksmash.BlockSmashRecipes;
 
@@ -19,6 +20,7 @@ public final class AnvilCraft implements ModInitializer {
 		CompactionRecipes.register();
 		BlockSmashRecipes.register();
 		DaubRecipes.register();
+		ItemInjectRecipes.register();
 		AnvilRecipeValidator.register();
 		LOGGER.info("[AnvilCraft] 初始化完成");
 	}

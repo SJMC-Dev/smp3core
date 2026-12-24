@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import club.sjmc.anvilcraft.compaction.CompactionHandler;
 import club.sjmc.anvilcraft.daub.DaubHandler;
 import club.sjmc.anvilcraft.blocksmash.BlockSmashHandler;
+import club.sjmc.anvilcraft.iteminject.ItemInjectHandler;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +27,8 @@ public abstract class AnvilBlockMixin {
 		if (CompactionHandler.tryCompact(serverLevel, pos))
 			return;
 		if (DaubHandler.tryDaub(serverLevel, pos))
+			return;
+		if (ItemInjectHandler.tryInject(serverLevel, pos))
 			return;
 		BlockSmashHandler.trySmash(serverLevel, pos);
 	}

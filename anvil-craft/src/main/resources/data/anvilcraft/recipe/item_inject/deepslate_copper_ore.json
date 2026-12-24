@@ -1,0 +1,7 @@
+{
+  "type": "anvilcraft:item_inject",
+  "ingredient": "minecraft:raw_copper_block",
+  "count": 3,
+  "target": "minecraft:deepslate",
+  "result": "minecraft:deepslate_copper_ore"
+}
