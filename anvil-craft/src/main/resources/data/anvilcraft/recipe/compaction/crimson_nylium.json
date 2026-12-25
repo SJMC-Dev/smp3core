@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:compaction",
+  "input_a": "minecraft:nether_wart_block",
+  "input_b": "minecraft:netherrack",
+  "result": "minecraft:crimson_nylium"
+}

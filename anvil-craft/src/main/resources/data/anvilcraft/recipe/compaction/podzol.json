@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:compaction",
+  "input_a": "#minecraft:leaves",
+  "input_b": "minecraft:dirt",
+  "result": "minecraft:podzol"
+}

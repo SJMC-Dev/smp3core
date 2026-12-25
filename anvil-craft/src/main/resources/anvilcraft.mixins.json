@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "club.sjmc.anvilcraft.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"AnvilBlockMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

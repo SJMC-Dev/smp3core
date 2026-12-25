@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:compaction",
+  "input_a": "minecraft:moss_block",
+  "input_b": "minecraft:dirt",
+  "result": "minecraft:grass_block"
+}

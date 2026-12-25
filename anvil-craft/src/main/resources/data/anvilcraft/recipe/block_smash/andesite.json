@@ -1,0 +1,5 @@
+{
+  "type": "anvilcraft:block_smash",
+  "input": "minecraft:polished_andesite",
+  "result": "minecraft:andesite"
+}

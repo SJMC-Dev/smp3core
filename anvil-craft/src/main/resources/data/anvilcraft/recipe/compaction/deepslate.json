@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:compaction",
+  "input_a": "minecraft:stone",
+  "input_b": "minecraft:stone",
+  "result": "minecraft:deepslate"
+}

@@ -1,0 +1,6 @@
+{
+  "type": "anvilcraft:compaction",
+  "input_a": "minecraft:ice",
+  "input_b": "minecraft:ice",
+  "result": "minecraft:packed_ice"
+}
