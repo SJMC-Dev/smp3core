@@ -6,27 +6,18 @@ Minecraft 26.3 / Fabric Loader 0.19.5 / Java 25 SMP3 核心模组，提供商店
 
 部署前移除旧 Daily Quests（mod ID：`dailyquests`）和 Gacha（mod ID: `gacha`），本模组已声明冲突。
 
-
 详细信息如命令和配置，请参见 [Wiki](https://github.com/SJMC-Dev/smp3core/wiki)；
 
+## 模块
 
-## TODOs
+项目由两个 Gradle 模块组成：
 
-- [x] 根除了 DailyQuests 第三方 mod
+| 模块 | 说明                                          |
+| --- |---------------------------------------------|
+| `core` | 负责服务器需要的主要功能；构建发布用的 `smp3-*.jar`。 |
+| `anvil-craft` | 移植了铁砧工艺的部分功能。                               |
 
-- [x] 代码结构重构
-- [x] 商店和时区逻辑修复
-- [x] 签到和成就奖励
-
-- [x] 每日任务需求
-
-- [x] 商店可配置
-- [x] 每日任务、商店 GUI 重构
-- [x] 公告栏和游戏内发布
-- [x] 文档补充
-
-- [x] Gacha 合入
-
+感谢 [AnvilCraft](https://github.com/Anvil-Dev/AnvilCraft) 提供的灵感。
 
 ## 构建与测试
 
@@ -53,4 +44,3 @@ Java 格式配置为 `.clang-format`，使用 clang-format 23；执行 `./gradle
 测试代码和测试模组元数据不进入发布 JAR。
 
 Gradle 为 IDEA/Loom 的运行环境提供 Fuji 14.12.0（26.3 版本）；Fuji 不内嵌进本模组发布包。
-
