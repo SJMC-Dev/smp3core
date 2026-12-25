@@ -9,14 +9,29 @@ base {
 	archivesName = 'anvilcraft'
 }
 
+loom {
+	splitEnvironmentSourceSets()
+	mods {
+		anvilcraft {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
 repositories {
 	mavenCentral()
+	maven {
+		name = 'JElib'
+		url = 'https://maven.blamejared.com/'
+	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	compileOnly 'mezz.jei:jei-26.3-fabric-api:31.15.0.75'
 }
 
 processResources {

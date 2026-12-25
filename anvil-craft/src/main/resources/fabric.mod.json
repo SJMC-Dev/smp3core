@@ -12,6 +12,9 @@
 	"entrypoints": {
 		"main": [
 			"club.sjmc.anvilcraft.AnvilCraft"
+		],
+		"jei_mod_plugin": [
+			"club.sjmc.anvilcraft.jei.AnvilCraftJeiPlugin"
 		]
 	},
 	"mixins": [
