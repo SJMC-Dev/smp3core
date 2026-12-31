@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:set_components",
+  "components": {
+    "minecraft:custom_data": { "smp3": "test_gift" }
+  }
+}

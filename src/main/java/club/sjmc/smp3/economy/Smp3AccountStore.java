@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -65,6 +66,10 @@ public final class Smp3AccountStore {
 			if (amount != 0)
 				BALANCE_CHANGED.invoker().changed(owner, currency, balances.get(currency.id().getPath()));
 		});
+	}
+
+	public static void updateRewards(UUID owner, Consumer<JsonObject> edit) {
+		Holder.LEDGER.updateRewards(owner, edit);
 	}
 
 	public static void forEachRewardState(String key, BiConsumer<UUID, JsonObject> visitor) {
@@ -131,16 +136,23 @@ public final class Smp3AccountStore {
 			return balances;
 		}
 
+		synchronized void updateRewards(UUID owner, Consumer<JsonObject> edit) {
+			Account account = load(owner);
+			JsonObject rewards = account.rewards.deepCopy();
+			edit.accept(rewards);
+			if (!rewards.equals(account.rewards))
+				commit(owner, new Account(account.balances, rewards));
+		}
+
 		synchronized void saveRewardFields(String key, Map<UUID, JsonObject> fields) {
-			fields.forEach((owner, update) -> {
-				Account account = load(owner);
-				JsonObject rewards = account.rewards.deepCopy();
-				JsonObject state = rewards.has(key) ? rewards.getAsJsonObject(key) : new JsonObject();
-				update.entrySet().forEach(entry -> state.add(entry.getKey(), entry.getValue().deepCopy()));
-				rewards.add(key, state);
-				if (!rewards.equals(account.rewards))
-					commit(owner, new Account(account.balances, rewards));
-			});
+			for (var entry : fields.entrySet()) {
+				updateRewards(entry.getKey(), rewards -> {
+					JsonObject state = rewards.has(key) ? rewards.getAsJsonObject(key) : new JsonObject();
+					entry.getValue().entrySet().forEach(
+					    field -> state.add(field.getKey(), field.getValue().deepCopy()));
+					rewards.add(key, state);
+				});
+			}
 		}
 
 		synchronized void forEachRewardState(String key, BiConsumer<UUID, JsonObject> visitor) {

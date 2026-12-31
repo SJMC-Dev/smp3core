@@ -1,6 +1,7 @@
 package club.sjmc.smp3.time;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
@@ -17,6 +18,8 @@ public final class ServerDates {
 		clock = Clock.system(config.timezone());
 		resetTime = config.resetTime();
 	}
+
+	public static Instant now() { return clock.instant(); }
 
 	public static LocalDate today() { return dayAt(ZonedDateTime.now(clock)); }
 

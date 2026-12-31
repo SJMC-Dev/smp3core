@@ -1,0 +1,5 @@
+{
+  "block": "#minecraft:dirt",
+  "item": "minecraft:dirt",
+  "modifier": "smp3:test_gift"
+}

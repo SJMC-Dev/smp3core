@@ -26,6 +26,7 @@ import club.sjmc.smp3.player.PlayerRidingChecks;
 import club.sjmc.smp3.sign.SignFailureChecks;
 import club.sjmc.smp3.sign.SignService;
 import club.sjmc.smp3.time.ServerDates;
+import club.sjmc.smp3.time.ServerGiftChecks;
 import club.sjmc.smp3.time.SignDateChecks;
 
 import net.fabricmc.api.ModInitializer;
@@ -61,6 +62,7 @@ public final class FeatureChecks implements ModInitializer {
 					Files.copy(inputConfig, path.resolveSibling(name), StandardCopyOption.REPLACE_EXISTING);
 				}
 			}
+			Files.writeString(path.resolveSibling("server-gifts.json"), "{}");
 			Files.writeString(path.resolveSibling("milestone-rewards.json"), "{\"enabled\":true,\"rules\":[]}");
 			Files.writeString(path.resolveSibling("notices.json"), "{\"categories\":[],\"entries\":[]}");
 			Files.writeString(path.resolveSibling("client.json"), "{\"questHudVisible\":false}");
@@ -123,6 +125,8 @@ public final class FeatureChecks implements ModInitializer {
 		SignFailureChecks.run(test, player);
 		SignDateChecks.run(test, player);
 		MilestoneChecks.run(test, player);
+		GiftChecks.run(test, player);
+		ServerGiftChecks.run(test, player);
 	}
 
 	private static long balance(ServerPlayer player) {

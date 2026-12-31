@@ -13,7 +13,9 @@ import club.sjmc.smp3.daily.ui.DailyQuestView;
 import club.sjmc.smp3.economy.Smp3EconomyProvider;
 import club.sjmc.smp3.gacha.GachaModule;
 import club.sjmc.smp3.gacha.ui.GachaCommand;
+import club.sjmc.smp3.gift.ServerGifts;
 import club.sjmc.smp3.home.HomeModule;
+import club.sjmc.smp3.interaction.InteractionRules;
 import club.sjmc.smp3.item.Smp3Items;
 import club.sjmc.smp3.menu.ui.MenuCommand;
 import club.sjmc.smp3.menu.ui.MenuView;
@@ -63,6 +65,8 @@ public final class Smp3Core implements ModInitializer {
 		ShopModule.register();
 		SignModule.register();
 		MilestoneModule.register();
+		ServerGifts.register();
+		InteractionRules.register();
 		Smp3EconomyProvider.register();
 
 		DailyQuestModule.register();

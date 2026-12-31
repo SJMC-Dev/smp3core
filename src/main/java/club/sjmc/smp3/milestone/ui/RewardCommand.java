@@ -2,6 +2,7 @@ package club.sjmc.smp3.milestone.ui;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
+import club.sjmc.smp3.gift.ServerGifts;
 import club.sjmc.smp3.milestone.MilestoneModule;
 import club.sjmc.smp3.perm.Permissions;
 
@@ -17,14 +18,22 @@ public final class RewardCommand {
 		    .requires(source -> Permissions.isAdmin(source, "smp.rewards.admin"))
 		    .then(Commands.literal("reload").executes(context -> {
 			    var source = context.getSource();
+			    boolean success = true;
 			    try {
 				    MilestoneModule.reload(source.getServer());
 				    source.sendSuccess(() -> Component.literal("里程碑奖励配置已重载"), true);
-				    return 1;
 			    } catch (Exception error) {
 				    source.sendFailure(Component.literal("里程碑奖励配置重载失败：" + error.getMessage()));
-				    return 0;
+				    success = false;
 			    }
+			    try {
+				    ServerGifts.reload(source.getServer());
+				    source.sendSuccess(() -> Component.literal("全服赠礼配置已重载"), true);
+			    } catch (Exception error) {
+				    source.sendFailure(Component.literal("全服赠礼配置重载失败：" + error.getMessage()));
+				    success = false;
+			    }
+			    return success ? 1 : 0;
 		    }));
 	}
 }
