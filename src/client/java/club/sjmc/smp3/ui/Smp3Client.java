@@ -112,6 +112,10 @@ public final class Smp3Client implements ClientModInitializer {
 			if (client.gui.screen() instanceof MenuScreen menu)
 				menu.acceptQuests(catalog);
 		});
+		ClientPlayNetworking.registerGlobalReceiver(MenuPayloads.Partners.TYPE, (partners, context) -> {
+			if (context.client().gui.screen() instanceof MenuScreen menu)
+				menu.acceptPartners(partners);
+		});
 		ClientPlayNetworking.registerGlobalReceiver(MenuPayloads.Open.TYPE, (payload, context) -> {
 			SHOP.beginCatalog();
 			var client = context.client();

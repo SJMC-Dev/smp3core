@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:collection/root",
+  "display": {"icon": {"id": "minecraft:hay_block"}, "title": "麦块", "description": "曾几何时", "hidden": true},
+  "criteria": {
+    "stack": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:hay_block", "count": 64}]}}
+  }
+}

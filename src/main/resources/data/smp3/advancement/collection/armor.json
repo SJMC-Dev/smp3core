@@ -1,0 +1,17 @@
+{
+  "parent": "smp3:collection/root",
+  "display": {"icon": {"id": "minecraft:netherite_horse_armor"}, "title": "废品回收", "description": "获得所有材质的马铠和鹦鹉螺铠"},
+  "criteria": {
+    "copper_horse_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:copper_horse_armor"}]}},
+    "diamond_horse_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:diamond_horse_armor"}]}},
+    "golden_horse_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:golden_horse_armor"}]}},
+    "iron_horse_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:iron_horse_armor"}]}},
+    "leather_horse_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:leather_horse_armor"}]}},
+    "netherite_horse_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:netherite_horse_armor"}]}},
+    "copper_nautilus_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:copper_nautilus_armor"}]}},
+    "diamond_nautilus_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:diamond_nautilus_armor"}]}},
+    "golden_nautilus_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:golden_nautilus_armor"}]}},
+    "iron_nautilus_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:iron_nautilus_armor"}]}},
+    "netherite_nautilus_armor": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:netherite_nautilus_armor"}]}}
+  }
+}

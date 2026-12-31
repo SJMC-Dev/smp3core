@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import club.sjmc.smp3.advancement.CollectionTrigger;
 import club.sjmc.smp3.daily.BarterAttribution;
 import club.sjmc.smp3.daily.DailyQuestEvents;
 import club.sjmc.smp3.daily.QuestEventType;
@@ -79,7 +80,9 @@ public abstract class PiglinQuestMixin {
 		if (customer == null)
 			return;
 		ServerPlayer player = piglin.level().getServer().getPlayerList().getPlayer(customer);
-		if (player != null)
-			DailyQuestEvents.items(player, QuestEventType.PIGLIN_BARTER.id(), piglin, items);
+		if (player == null)
+			return;
+		CollectionTrigger.barter(player, items);
+		DailyQuestEvents.items(player, QuestEventType.PIGLIN_BARTER.id(), piglin, items);
 	}
 }

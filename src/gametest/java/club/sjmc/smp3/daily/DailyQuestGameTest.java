@@ -12,6 +12,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 import club.sjmc.smp3.FeatureChecks;
+import club.sjmc.smp3.advancement.AdvancementChecks;
 import club.sjmc.smp3.economy.Smp3AccountStore;
 import club.sjmc.smp3.economy.Smp3Currency;
 import club.sjmc.smp3.item.ItemDelivery;
@@ -392,6 +393,7 @@ public final class DailyQuestGameTest {
 			test.assertTrue(QuestConfig.JSON.toJsonTree(restored.player(player.getUUID()))
 			                    .equals(QuestConfig.JSON.toJsonTree(savedDay)),
 			                "Persisted quest snapshot changed after reload");
+			AdvancementChecks.run(test, player);
 			test.succeed();
 		} finally {
 			DailyQuestData data = DailyQuestData.get(server);

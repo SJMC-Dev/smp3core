@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/sword",
+  "display": {"icon": {"id": "minecraft:splash_potion"}, "title": "对症下药", "description": "扔出水瓶击杀末影人"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

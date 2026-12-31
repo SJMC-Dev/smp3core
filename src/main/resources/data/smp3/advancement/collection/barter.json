@@ -1,0 +1,25 @@
+{
+  "parent": "smp3:collection/root",
+  "display": {"icon": {"id": "minecraft:piglin_head"}, "title": "金色传说", "description": "通过以物易物获得猪灵的所有货物"},
+  "criteria": {
+    "enchanted_book": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:enchanted_book"}},
+    "iron_boots": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:iron_boots"}},
+    "iron_nugget": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:iron_nugget"}},
+    "ender_pearl": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:ender_pearl"}},
+    "dried_ghast": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:dried_ghast"}},
+    "string": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:string"}},
+    "quartz": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:quartz"}},
+    "obsidian": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:obsidian"}},
+    "crying_obsidian": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:crying_obsidian"}},
+    "fire_charge": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:fire_charge"}},
+    "leather": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:leather"}},
+    "soul_sand": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:soul_sand"}},
+    "nether_brick": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:nether_brick"}},
+    "spectral_arrow": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:spectral_arrow"}},
+    "gravel": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:gravel"}},
+    "blackstone": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:blackstone"}},
+    "potion/fire_resistance": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:potion/fire_resistance"}},
+    "splash_potion/fire_resistance": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:splash_potion/fire_resistance"}},
+    "potion/water": {"trigger": "smp3:barter", "conditions": {"target": "minecraft:potion/water"}}
+  }
+}

@@ -1,13 +1,17 @@
 package club.sjmc.smp3.ui.screen;
 
+import java.util.List;
+
 import com.mojang.blaze3d.platform.InputConstants;
+import org.jetbrains.annotations.NotNull;
 
 import club.sjmc.smp3.daily.DailyQuestPayloads;
-import club.sjmc.smp3.sign.SignPayloads;
 import club.sjmc.smp3.home.HomePayloads;
-import club.sjmc.smp3.ui.panel.HomePanel;
+import club.sjmc.smp3.menu.MenuPayloads;
+import club.sjmc.smp3.sign.SignPayloads;
 import club.sjmc.smp3.title.TitlePayloads;
 import club.sjmc.smp3.ui.Smp3Client;
+import club.sjmc.smp3.ui.panel.HomePanel;
 import club.sjmc.smp3.ui.panel.NoticePanel;
 import club.sjmc.smp3.ui.panel.Panel;
 import club.sjmc.smp3.ui.panel.QuestPanel;
@@ -17,6 +21,7 @@ import club.sjmc.smp3.ui.panel.TitlePanel;
 import club.sjmc.smp3.ui.themes.PaperStyle;
 import club.sjmc.smp3.ui.widget.PanelContext;
 import club.sjmc.smp3.ui.widget.Rect;
+import club.sjmc.smp3.ui.widget.ScrollView;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,7 +29,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.NotNull;
 
 /**
  * 集成菜单：左侧标签，右侧直接嵌入 {@link Panel}。
@@ -42,12 +46,16 @@ public final class MenuScreen extends Screen {
 	private DailyQuestPayloads.Catalog quests;
 	private HomePayloads.Catalog homes;
 	private Panel child;
+	private List<String> partners = List.of();
+	private final ScrollView partnerScroll = new ScrollView();
 	private boolean childCaptured;
 	private int selected = -1;
 	private int x, y, panelWidth, panelHeight, tabTop, paneX, paneY, paneWidth, paneHeight;
 	private PanelContext paneContext = new PanelContext(0, 0);
 
 	public MenuScreen() { super(Component.literal("菜单")); }
+
+	public void acceptPartners(MenuPayloads.Partners data) { partners = data.names(); }
 
 	public void acceptHomes(HomePayloads.Catalog catalog) {
 		homes = catalog;
@@ -172,7 +180,9 @@ public final class MenuScreen extends Screen {
 			graphics.text(font, label, left + (depth - font.width(label)) / 2 + 1,
 			              top + (TAB_HEIGHT - font.lineHeight) / 2 + 1, active ? PaperStyle.INK : TAB_DIM, false);
 		}
-		if (selected < 0) {
+		if (selected < 0 && !partners.isEmpty()) {
+			drawPartners(graphics);
+		} else if (selected < 0) {
 			drawCentered(graphics, "选中左侧标签以打开对应界面", PaperStyle.MUTED);
 		} else if (child == null) {
 			drawCentered(graphics, "正在加载…", PaperStyle.MUTED);
@@ -190,6 +200,22 @@ public final class MenuScreen extends Screen {
 			}
 		}
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
+	}
+
+	private void drawPartners(GuiGraphicsExtractor graphics) {
+		graphics.text(font, "此刻相伴", paneX + 6, paneY + 5, PaperStyle.INK, false);
+		int top = paneY + 23, bottom = paneY + paneHeight;
+		int columns = Math.max(1, (paneWidth - 12) / 104);
+		partnerScroll.layout(top, bottom, Math.ceilDiv(partners.size(), columns) * 14);
+		graphics.enableScissor(paneX, top, paneX + paneWidth, bottom);
+		for (int i = partnerScroll.scroll() / 14 * columns; i < partners.size(); i++) {
+			int row = top + i / columns * 14 - partnerScroll.scroll();
+			if (row >= bottom)
+				break;
+			graphics.text(font, partners.get(i), paneX + 6 + i % columns * 104, row, PaperStyle.MUTED, false);
+		}
+		graphics.disableScissor();
+		partnerScroll.render(graphics, paneX + paneWidth - 5);
 	}
 
 	private void drawCentered(GuiGraphicsExtractor graphics, String text, int color) {
@@ -220,6 +246,8 @@ public final class MenuScreen extends Screen {
 	public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
 		if (super.mouseClicked(event, doubleClick))
 			return true;
+		if (selected < 0 && !partners.isEmpty() && partnerScroll.beginDrag(event.x(), event.y(), paneX + paneWidth - 5))
+			return true;
 		int tab = tabAt(event.x(), event.y());
 		if (tab >= 0) {
 			childCaptured = false;
@@ -239,7 +267,7 @@ public final class MenuScreen extends Screen {
 	@Override
 	public boolean mouseReleased(@NotNull MouseButtonEvent event) {
 		if (child == null)
-			return super.mouseReleased(event);
+			return partnerScroll.mouseReleased() || super.mouseReleased(event);
 		boolean captured = childCaptured || insidePane(event.x(), event.y());
 		childCaptured = false;
 		return captured ? child.mouseReleased(map(event)) : super.mouseReleased(event);
@@ -247,6 +275,8 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(@NotNull MouseButtonEvent event, double dx, double dy) {
+		if (selected < 0 && partnerScroll.mouseDragged(event.y()))
+			return true;
 		if (child != null && (childCaptured || insidePane(event.x(), event.y())))
 			return child.mouseDragged(map(event), dx, dy);
 		return super.mouseDragged(event, dx, dy);
@@ -254,6 +284,10 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		if (selected < 0 && !partners.isEmpty() && insidePane(mouseX, mouseY)) {
+			partnerScroll.scrollWheel(vertical, 14);
+			return true;
+		}
 		if (child != null && insidePane(mouseX, mouseY))
 			return child.mouseScrolled(mouseX - paneX + EMBED_INSET, mouseY - paneY + EMBED_INSET, horizontal,
 			                           vertical);

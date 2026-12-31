@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import club.sjmc.smp3.advancement.AdvancementModule;
 import club.sjmc.smp3.config.ServerConfig;
 import club.sjmc.smp3.daily.DailyQuestModule;
 import club.sjmc.smp3.daily.ui.DailyQuestCommand;
@@ -40,7 +41,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 
@@ -64,6 +64,7 @@ public final class Smp3Core implements ModInitializer {
 		Smp3Items.init();
 		ShopModule.register();
 		SignModule.register();
+		AdvancementModule.register();
 		MilestoneModule.register();
 		ServerGifts.register();
 		InteractionRules.register();

@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import club.sjmc.smp3.advancement.CollectionTrigger;
 import club.sjmc.smp3.daily.DailyQuestEvents;
 import club.sjmc.smp3.item.ItemDelivery;
 
@@ -20,6 +21,7 @@ public abstract class InventoryQuestMixin {
 	        at = @At("HEAD"))
 	private void
 	smp3$changed(ServerPlayer player, Inventory inventory, ItemStack changed, CallbackInfo ci) {
+		CollectionTrigger.bundle(player, changed);
 		DailyQuestEvents.inventoryChanged(player);
 		ItemDelivery.inventoryChanged(player);
 	}

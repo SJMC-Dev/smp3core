@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/poppy",
+  "display": {"icon": {"id": "minecraft:name_tag"}, "title": "命名牌命名命名牌", "description": "将一个生物命名为“命名牌”", "hidden": true},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

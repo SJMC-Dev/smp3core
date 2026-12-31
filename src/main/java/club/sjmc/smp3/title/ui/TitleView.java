@@ -3,14 +3,15 @@ package club.sjmc.smp3.title.ui;
 import java.util.stream.Collectors;
 
 import club.sjmc.smp3.Smp3Core;
+import club.sjmc.smp3.milestone.MilestoneModule;
 import club.sjmc.smp3.title.TitlePayloads;
 
 import mod.fuji.core.auxiliary.minecraft.TextHelper;
 import mod.fuji.module.initializer.title.service.TitleService;
 import mod.fuji.module.initializer.title.structure.TitleDescriptor;
 
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,6 +51,7 @@ public final class TitleView {
 			    TitleService.getObtainedTitles(player).stream().map(TitleDescriptor::getId).collect(Collectors.toSet());
 			String active = TitleService.getActiveTitle(player).map(TitleDescriptor::getId).orElse("");
 			var entries = titles.stream()
+			                  .filter(title -> !MilestoneModule.expired(title.getId()))
 			                  .limit(256)
 			                  .map(title -> {
 				                  var stack = title.toItemStack();

@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:social/root",
+  "display": {"icon": {"id": "minecraft:oak_boat"}, "title": "此刻相伴", "description": "与同一位玩家同乘过船、骆驼和快乐恶魂", "hidden": true},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

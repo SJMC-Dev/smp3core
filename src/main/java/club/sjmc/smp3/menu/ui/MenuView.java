@@ -1,8 +1,9 @@
 package club.sjmc.smp3.menu.ui;
 
 import club.sjmc.smp3.Smp3Core;
-import club.sjmc.smp3.home.HomeModule;
+import club.sjmc.smp3.advancement.TravelData;
 import club.sjmc.smp3.daily.ui.DailyQuestView;
+import club.sjmc.smp3.home.HomeModule;
 import club.sjmc.smp3.menu.MenuPayloads;
 import club.sjmc.smp3.shop.ShopModule;
 import club.sjmc.smp3.sign.ui.SignView;
@@ -17,6 +18,7 @@ public final class MenuView {
 	private MenuView() {}
 
 	public static void register() {
+		PayloadTypeRegistry.clientboundPlay().register(MenuPayloads.Partners.TYPE, MenuPayloads.Partners.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(MenuPayloads.Open.TYPE, MenuPayloads.Open.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(MenuPayloads.Request.TYPE, MenuPayloads.Request.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(MenuPayloads.Request.TYPE, (request, context) -> {
@@ -46,6 +48,9 @@ public final class MenuView {
 	}
 
 	private static void sendData(ServerPlayer player) {
+		if (ServerPlayNetworking.canSend(player, MenuPayloads.Partners.TYPE))
+			ServerPlayNetworking.send(player,
+			                          new MenuPayloads.Partners(TravelData.get(player).partners(player.getUUID())));
 		SignView.refresh(player);
 		HomeModule.refresh(player);
 		TitleView.refresh(player);

@@ -1,7 +1,10 @@
 package club.sjmc.smp3.perm;
 
+import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import net.luckperms.api.LuckPermsProvider;
@@ -51,11 +54,21 @@ public final class Permissions {
 		return grant(player, List.of(node));
 	}
 	public static CompletableFuture<Void> grant(ServerPlayer player, Collection<String> nodes) {
+		var grants = new HashMap<String, Instant>();
+		nodes.forEach(node -> grants.put(node, null));
+		return grant(player, grants);
+	}
+	public static CompletableFuture<Void> grant(ServerPlayer player, Map<String, Instant> grants) {
 		try {
 			User user = user(player);
 			if (user == null)
 				throw new IllegalStateException("LuckPerms player data is not loaded: " + player.getUUID());
-			nodes.forEach(node -> user.data().add(Node.builder(node).value(true).build()));
+			grants.forEach((node, expiry) -> {
+				var builder = Node.builder(node).value(true);
+				if (expiry != null)
+					builder.expiry(expiry);
+				user.data().add(builder.build());
+			});
 			return LuckPermsProvider.get().getUserManager().saveUser(user);
 		} catch (RuntimeException | LinkageError error) {
 			return CompletableFuture.failedFuture(error);

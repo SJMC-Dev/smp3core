@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/camel",
+  "display": {"icon": {"id": "minecraft:ghast_tear"}, "title": "原生家庭", "description": "骑着或站在快乐恶魂上击败恶魂"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

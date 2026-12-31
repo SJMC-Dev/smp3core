@@ -1,0 +1,26 @@
+{
+  "parent": "smp3:challenge/flying_pig",
+  "display": {"icon": {"id": "minecraft:saddle"}, "title": "骆驼是没有后视镜的", "description": "与尸壳或焦骸同乘一只骆驼尸壳"},
+  "criteria": {
+    "ride": {
+      "trigger": "minecraft:started_riding",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:vehicle": {
+              "minecraft:entity_type": "minecraft:camel_husk",
+              "minecraft:passenger": {
+                "minecraft:entity_type": [
+                  "minecraft:husk",
+                  "minecraft:parched"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

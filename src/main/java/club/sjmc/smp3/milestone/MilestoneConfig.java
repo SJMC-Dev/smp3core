@@ -9,6 +9,9 @@ import static club.sjmc.smp3.config.JsonConfig.require;
 import static club.sjmc.smp3.config.JsonConfig.text;
 import static club.sjmc.smp3.config.JsonConfig.title;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,6 +21,7 @@ import java.util.Set;
 
 import com.google.gson.JsonObject;
 
+import club.sjmc.smp3.Smp3Core;
 import club.sjmc.smp3.economy.Smp3Currency;
 
 import net.minecraft.advancements.AdvancementNode;
@@ -26,9 +30,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 record MilestoneConfig(boolean enabled, Map<String, Rule> rules, Map<Identifier, List<Rule>> advancements,
-                       Map<Smp3Currency, List<Rule>> balances) {
+                       Map<Smp3Currency, List<Rule>> balances, Map<String, Instant> deadlines) {
 	record Rule(String id, Set<Identifier> requirements, Smp3Currency currency, long minimum,
-	            Map<Smp3Currency, Integer> credits, List<String> titles) {
+	            Map<Smp3Currency, Integer> credits, List<String> titles, Instant expiresAt) {
+		boolean active() { return expiresAt == null || Instant.now().isBefore(expiresAt); }
 		boolean completed(ServerPlayer player) {
 			var manager = player.level().getServer().getAdvancements();
 			return requirements.stream().allMatch(id -> {
@@ -43,13 +48,22 @@ record MilestoneConfig(boolean enabled, Map<String, Rule> rules, Map<Identifier,
 		require(root.get("enabled").isJsonPrimitive() && root.getAsJsonPrimitive("enabled").isBoolean(),
 		        "enabled: expected boolean");
 		var rules = new HashMap<String, Rule>();
+		var deadlines = new HashMap<String, Instant>();
 		var advancements = new HashMap<Identifier, List<Rule>>();
 		var balances = new HashMap<Smp3Currency, List<Rule>>();
 		var entries = array(root, "rules");
 		for (int i = 0; i < entries.size(); i++) {
 			try {
 				var entry = entries.get(i).getAsJsonObject();
-				fields(entry, "id trigger grants", "");
+				fields(entry, "id trigger grants", "expire");
+				Instant cutoff = null;
+				if (entry.has("expire")) {
+					cutoff = entry.get("expire").isJsonNull() ? Instant.EPOCH
+					                                          : LocalDateTime.parse(text(entry, "expire"))
+					                                                .atZone(Smp3Core.serverConfig().timezone())
+					                                                .toInstant()
+					                                                .truncatedTo(ChronoUnit.SECONDS);
+				}
 				String id = text(entry, "id");
 				require(!rules.containsKey(id), "duplicate rule id: " + id);
 				var trigger = object(entry, "trigger");
@@ -66,14 +80,24 @@ record MilestoneConfig(boolean enabled, Map<String, Rule> rules, Map<Identifier,
 				case "advancement_tree" -> {
 					fields(trigger, "type root", "exclude namespace");
 					var roots = trigger.get("root");
-					String namespace = trigger.has("namespace") ? text(trigger, "namespace") : null;
+					var namespaces = new HashSet<String>();
+					if (trigger.has("namespace")) {
+						var filter = trigger.get("namespace");
+						for (var name : filter.isJsonArray() ? filter.getAsJsonArray().asList() : List.of(filter)) {
+							require(name.isJsonPrimitive() && name.getAsJsonPrimitive().isString() &&
+							            !name.getAsString().isBlank(),
+							        "namespace: expected names");
+							namespaces.add(name.getAsString());
+						}
+						require(!namespaces.isEmpty(), "namespace: empty list");
+					}
 					for (var value : roots.isJsonArray() ? roots.getAsJsonArray().asList() : List.of(roots)) {
 						require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isString(),
 						        "root: expected advancement IDs");
 						var target = Identifier.parse(value.getAsString());
 						var node = server.getAdvancements().tree().get(target);
 						require(node != null, "unknown root: " + target);
-						descendants(node, namespace, requirements);
+						descendants(node, namespaces, requirements);
 					}
 					if (trigger.has("exclude")) {
 						for (var excluded : array(trigger, "exclude")) {
@@ -112,8 +136,13 @@ record MilestoneConfig(boolean enabled, Map<String, Rule> rules, Map<Identifier,
 						throw new IllegalArgumentException("grants[" + j + "]: " + error.getMessage(), error);
 					}
 				}
-				var rule =
-				    new Rule(id, Set.copyOf(requirements), currency, minimum, Map.copyOf(credits), List.copyOf(titles));
+				if (cutoff != null) {
+					require(credits.isEmpty() && !titles.isEmpty(), "expire requires a title-only reward");
+					for (String name : titles)
+						require(deadlines.putIfAbsent(name, cutoff) == null, "duplicate timed title: " + name);
+				}
+				var rule = new Rule(id, Set.copyOf(requirements), currency, minimum, Map.copyOf(credits),
+				                    List.copyOf(titles), cutoff);
 				rules.put(id, rule);
 				requirements.forEach(
 				    required -> advancements.computeIfAbsent(required, key -> new ArrayList<>()).add(rule));
@@ -124,13 +153,17 @@ record MilestoneConfig(boolean enabled, Map<String, Rule> rules, Map<Identifier,
 				                                   error);
 			}
 		}
+		for (var rule : rules.values())
+			if (rule.expiresAt() == null)
+				for (String name : rule.titles())
+					require(!deadlines.containsKey(name), "title has both permanent and timed rewards: " + name);
 		return new MilestoneConfig(root.get("enabled").getAsBoolean(), Map.copyOf(rules), Map.copyOf(advancements),
-		                           Map.copyOf(balances));
+		                           Map.copyOf(balances), Map.copyOf(deadlines));
 	}
 
-	private static void descendants(AdvancementNode node, String namespace, Set<Identifier> result) {
-		if (namespace == null || node.holder().id().getNamespace().equals(namespace))
+	private static void descendants(AdvancementNode node, Set<String> namespaces, Set<Identifier> result) {
+		if (namespaces.isEmpty() || namespaces.contains(node.holder().id().getNamespace()))
 			result.add(node.holder().id());
-		node.children().forEach(child -> descendants(child, namespace, result));
+		node.children().forEach(child -> descendants(child, namespaces, result));
 	}
 }

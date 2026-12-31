@@ -1,13 +1,26 @@
 package club.sjmc.smp3.menu;
 
+import java.util.List;
+
 import io.netty.buffer.ByteBuf;
 
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 public final class MenuPayloads {
 	private MenuPayloads() {}
+
+	public record Partners(List<String> names) implements CustomPacketPayload {
+		public static final Type<Partners> TYPE = new Type<>(Identifier.fromNamespaceAndPath("smp3", "partners"));
+		public static final StreamCodec<ByteBuf, Partners> CODEC =
+		    ByteBufCodecs.stringUtf8(16).apply(ByteBufCodecs.list()).map(Partners::new, Partners::names);
+		@Override
+		public Type<Partners> type() {
+			return TYPE;
+		}
+	}
 
 	public record Open() implements CustomPacketPayload {
 		public static final Open INSTANCE = new Open();

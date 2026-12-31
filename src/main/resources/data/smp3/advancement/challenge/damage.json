@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/root",
+  "display": {"icon": {"id": "minecraft:netherite_axe"}, "title": "只是个开始", "description": "不使用矛和重锤，单次造成至少 36.5 点近战伤害"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

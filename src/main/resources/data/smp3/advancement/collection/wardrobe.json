@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:collection/armor",
+  "display": {"icon": {"id": "minecraft:white_carpet"}, "title": "随身衣柜", "description": "骑上携带全部 16 色地毯的羊驼"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

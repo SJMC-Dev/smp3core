@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:collection/root",
+  "display": {"icon": {"id": "minecraft:bundle"}, "title": "多彩魔袋", "description": "将 16 色收纳袋装进同一个收纳袋"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

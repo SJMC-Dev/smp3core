@@ -1,17 +1,23 @@
 package club.sjmc.smp3.player;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 
+import club.sjmc.smp3.advancement.AdvancementModule;
+import club.sjmc.smp3.advancement.TravelData;
+
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 
 public final class PlayerRidingChecks {
@@ -46,6 +52,8 @@ public final class PlayerRidingChecks {
 			base.setShiftKeyDown(true);
 			base.doTick();
 			test.assertTrue(!base.isVehicle(), "Sneaking carrier did not release the passenger");
+			middle.setGameMode(GameType.SURVIVAL);
+			sharedRides(test, middle, top, riders.get(2));
 		} finally {
 			base.setShiftKeyDown(false);
 			PlayerRiding.detach(base);
@@ -55,5 +63,36 @@ public final class PlayerRidingChecks {
 			}
 			channels.forEach(EmbeddedChannel::finishAndReleaseAll);
 		}
+	}
+
+	private static void sharedRides(GameTestHelper test, ServerPlayer first, ServerPlayer second, ServerPlayer third) {
+		for (var player : List.of(first, second, third)) {
+			for (var tab : List.of("collection", "social"))
+				AdvancementModule.award(player, tab + "/root");
+		}
+		var pos = new BlockPos(1, 1, 1);
+		var boat = test.spawn(EntityTypes.OAK_BOAT, pos);
+		var camel = test.spawn(EntityTypes.CAMEL, pos);
+		var ghast = test.spawn(EntityTypes.HAPPY_GHAST, pos);
+		var data = TravelData.get(first);
+		for (var ride : List.of(boat, camel, ghast)) {
+			var other = ride == ghast ? third : second;
+			first.startRiding(ride);
+			other.startRiding(ride);
+			first.stopRiding();
+			other.stopRiding();
+		}
+		test.assertTrue(data.partners(first.getUUID()).isEmpty(), "Different partners combined their rides");
+		for (var ride : List.of(ghast, boat, camel)) {
+			var other = ride == ghast ? second : third;
+			other.startRiding(ride);
+			first.startRiding(ride);
+			first.stopRiding();
+			other.stopRiding();
+			ride.discard();
+		}
+		test.assertTrue(data.partners(first.getUUID()).equals(List.of("rider1", "rider2")) &&
+		                    data.partners(third.getUUID()).equals(List.of("rider0")),
+		                "Completed partners did not receive shared credit");
 	}
 }

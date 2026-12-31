@@ -1,0 +1,8 @@
+{
+  "parent": "smp3:challenge/root",
+  "display": {"icon": {"id": "minecraft:powder_snow_bucket"}, "title": "冰火两重天", "description": "在下界放置细雪并被冻伤"},
+  "criteria": {
+    "placed": {"trigger": "minecraft:impossible"},
+    "frozen": {"trigger": "minecraft:impossible"}
+  }
+}

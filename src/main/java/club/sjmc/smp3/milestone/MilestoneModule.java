@@ -1,6 +1,7 @@
 package club.sjmc.smp3.milestone;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +19,7 @@ import club.sjmc.smp3.config.JsonConfig;
 import club.sjmc.smp3.economy.Smp3AccountStore;
 import club.sjmc.smp3.economy.Smp3Currency;
 import club.sjmc.smp3.perm.Permissions;
+import club.sjmc.smp3.title.ui.TitleView;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -30,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 public final class MilestoneModule {
 	private static final String LEDGER_KEY = "milestones";
 	private static volatile MilestoneConfig config;
+	private static long nextExpiry = Long.MAX_VALUE;
 	private static final Map<UUID, Map<String, MilestoneConfig.Rule>> queued = new ConcurrentHashMap<>();
 	private static final Set<UUID> online = ConcurrentHashMap.newKeySet();
 	private record TitleDelivery(JsonObject receipt, CompletableFuture<Void> future) {}
@@ -37,6 +40,12 @@ public final class MilestoneModule {
 	private static final Map<UUID, TitleDelivery> titles = new HashMap<>();
 
 	private MilestoneModule() {}
+
+	public static boolean expired(String title) {
+		var current = config;
+		var cutoff = current == null ? null : current.deadlines().get(title);
+		return cutoff != null && !Instant.now().isBefore(cutoff);
+	}
 
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(MilestoneModule::load);
@@ -53,6 +62,7 @@ public final class MilestoneModule {
 		ServerTickEvents.END_SERVER_TICK.register(MilestoneModule::tick);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			config = null;
+			nextExpiry = Long.MAX_VALUE;
 			queued.clear();
 			online.clear();
 			titles.clear();
@@ -71,6 +81,7 @@ public final class MilestoneModule {
 		var source = JsonConfig.read(FabricLoader.getInstance().getConfigDir().resolve("smp3/milestone-rewards.json"),
 		                             "/milestone-rewards.json");
 		config = MilestoneConfig.parse(source, server);
+		scheduleExpiry(System.currentTimeMillis());
 		server.getPlayerList().getPlayers().forEach(MilestoneModule::reconcile);
 	}
 
@@ -88,7 +99,7 @@ public final class MilestoneModule {
 		if (current == null || !current.enabled() || !online.contains(owner))
 			return;
 		for (var rule : current.balances().getOrDefault(currency, List.of()))
-			if (balance >= rule.minimum())
+			if (rule.active() && balance >= rule.minimum())
 				queue(owner, rule);
 	}
 
@@ -97,7 +108,7 @@ public final class MilestoneModule {
 		if (current == null || !current.enabled())
 			return;
 		for (var rule : current.advancements().getOrDefault(id, List.of()))
-			if (rule.completed(player))
+			if (rule.active() && rule.completed(player))
 				queue(player.getUUID(), rule);
 	}
 
@@ -108,6 +119,8 @@ public final class MilestoneModule {
 		try {
 			if (current.enabled()) {
 				for (var rule : current.rules().values()) {
+					if (!rule.active())
+						continue;
 					boolean eligible =
 					    rule.currency() == null
 					        ? rule.completed(player)
@@ -122,7 +135,21 @@ public final class MilestoneModule {
 		}
 	}
 
+	private static void scheduleExpiry(long now) {
+		nextExpiry = config.deadlines()
+		                 .values()
+		                 .stream()
+		                 .mapToLong(Instant::toEpochMilli)
+		                 .filter(time -> time > now)
+		                 .min()
+		                 .orElse(Long.MAX_VALUE);
+	}
+
 	static void tick(MinecraftServer server) {
+		if (nextExpiry != Long.MAX_VALUE && System.currentTimeMillis() >= nextExpiry) {
+			scheduleExpiry(System.currentTimeMillis());
+			server.getPlayerList().getPlayers().forEach(TitleView::refresh);
+		}
 		if (queued.isEmpty() && titles.isEmpty())
 			return;
 		for (UUID owner : List.copyOf(queued.keySet())) {
@@ -162,10 +189,19 @@ public final class MilestoneModule {
 		var after = before == null ? new JsonObject() : before.deepCopy();
 		var credits = new HashMap<Smp3Currency, Integer>();
 		for (var rule : rules) {
-			if (after.has(rule.id()))
+			if (!rule.active() || after.has(rule.id()))
 				continue;
 			var pending = new JsonArray();
-			rule.titles().forEach(pending::add);
+			for (String title : rule.titles()) {
+				if (rule.expiresAt() == null)
+					pending.add(title);
+				else {
+					var timed = new JsonObject();
+					timed.addProperty("id", title);
+					timed.addProperty("expiresAt", rule.expiresAt().toString());
+					pending.add(timed);
+				}
+			}
 			after.add(rule.id(), pending);
 			rule.credits().forEach((currency, amount) -> credits.merge(currency, amount, Math::addExact));
 		}
@@ -183,12 +219,17 @@ public final class MilestoneModule {
 		receipt.entrySet().removeIf(entry -> entry.getValue().getAsJsonArray().isEmpty());
 		if (receipt.isEmpty())
 			return;
-		var nodes = receipt.entrySet()
-		                .stream()
-		                .flatMap(entry -> entry.getValue().getAsJsonArray().asList().stream())
-		                .map(title -> "fuji.title.obtain." + title.getAsString())
-		                .distinct()
-		                .toList();
-		titles.put(owner, new TitleDelivery(receipt, Permissions.grant(player, nodes)));
+		var nodes = new HashMap<String, Instant>();
+		for (var group : receipt.asMap().values())
+			for (var value : group.getAsJsonArray()) {
+				String id =
+				    value.isJsonObject() ? value.getAsJsonObject().get("id").getAsString() : value.getAsString();
+				Instant cutoff =
+				    value.isJsonObject() ? Instant.parse(value.getAsJsonObject().get("expiresAt").getAsString()) : null;
+				if (!expired(id) && (cutoff == null || Instant.now().isBefore(cutoff)))
+					nodes.put("fuji.title.obtain." + id, cutoff);
+			}
+		var future = nodes.isEmpty() ? CompletableFuture.<Void>completedFuture(null) : Permissions.grant(player, nodes);
+		titles.put(owner, new TitleDelivery(receipt, future));
 	}
 }

@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/raid",
+  "display": {"icon": {"id": "minecraft:white_banner"}, "title": "缴械投降", "description": "让空手的掠夺者捡起白旗", "frame": "challenge"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

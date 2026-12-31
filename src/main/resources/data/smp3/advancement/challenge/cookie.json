@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/return",
+  "display": {"icon": {"id": "minecraft:cookie"}, "title": "大数字！", "description": "以一种残忍的手段……", "frame": "challenge", "hidden": true},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

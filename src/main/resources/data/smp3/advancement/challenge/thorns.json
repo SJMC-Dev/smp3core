@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/sword",
+  "display": {"icon": {"id": "minecraft:armor_stand"}, "title": "是我杀了我？", "description": "在与盔甲架的战斗中死亡"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

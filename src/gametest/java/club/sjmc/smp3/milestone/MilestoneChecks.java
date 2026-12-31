@@ -1,13 +1,13 @@
 package club.sjmc.smp3.milestone;
 
-import com.google.gson.JsonObject;
-import java.nio.file.Files;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.Set;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import club.sjmc.smp3.economy.Smp3AccountStore;
@@ -26,7 +26,8 @@ public final class MilestoneChecks {
 		try (var input = MilestoneChecks.class.getResourceAsStream("/milestone-rewards.json")) {
 			var defaults = MilestoneConfig.parse(
 			    JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject(), server);
-			test.assertTrue(defaults.rules().size() == 129 &&
+			var ultimate = defaults.rules().get("tree.smp3_31");
+			test.assertTrue(ultimate.requirements().size() == 165 && !ultimate.active() &&
 			                    defaults.rules().get("tree.all").requirements().size() == 126,
 			                "Production milestones omit vanilla advancements or include extra trees");
 		}
