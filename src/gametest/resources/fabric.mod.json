@@ -6,6 +6,7 @@
   "entrypoints": {
     "main": ["club.sjmc.smp3.FeatureChecks"],
     "fabric-gametest": [
+      "club.sjmc.smp3.anvil.AnvilGameTest",
       "club.sjmc.smp3.daily.DailyQuestGameTest",
       "club.sjmc.smp3.watchdog.WatchdogGameTest",
       "club.sjmc.smp3.watchdog.WatchdogRuntimeTest"

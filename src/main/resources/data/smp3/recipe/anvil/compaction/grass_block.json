@@ -1,0 +1,6 @@
+{
+  "type": "smp3:anvil/compaction",
+  "input_a": "minecraft:moss_block",
+  "input_b": "minecraft:dirt",
+  "result": "minecraft:grass_block"
+}

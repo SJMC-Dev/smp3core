@@ -1,0 +1,6 @@
+{
+  "type": "smp3:anvil/compaction",
+  "input_a": "minecraft:ice",
+  "input_b": "minecraft:ice",
+  "result": "minecraft:packed_ice"
+}

@@ -17,6 +17,7 @@
 		"main": [
 			"club.sjmc.smp3.Smp3Core"
 		],
+		"jei_mod_plugin": ["club.sjmc.smp3.integration.jei.Smp3JeiPlugin"],
 		"client": [
 			"club.sjmc.smp3.ui.Smp3Client"
 		]

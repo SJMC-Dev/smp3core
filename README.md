@@ -6,27 +6,22 @@ Minecraft 26.3 / Fabric Loader 0.19.5 / Java 25 SMP3 核心模组，提供商店
 
 部署前移除旧 Daily Quests（mod ID：`dailyquests`）和 Gacha（mod ID: `gacha`），本模组已声明冲突。
 
+命令和配置见 [Wiki](https://github.com/SJMC-Dev/smp3core/wiki)。
 
-详细信息如命令和配置，请参见 [Wiki](https://github.com/SJMC-Dev/smp3core/wiki)；
+## 铁砧工艺
 
+铁砧落地时，服务器按下表顺序匹配配方，每次只执行第一条匹配的配方。客户端可选装 JEI 查看服务器当前启用的配方。
 
-## TODOs
+| 配方类型 | 材料 | 效果 |
+| --- | --- | --- |
+| `smp3:anvil/compaction` | 上层 `input_a`、下层 `input_b` | 消耗上层方块，替换下层方块 |
+| `smp3:anvil/daub` | 上层 `medium`、下层 `target` | 保留上层方块，替换下层方块 |
+| `smp3:anvil/item_inject` | 方块 `target` 和落点处的掉落物 `ingredient` | 从一组掉落物中消耗 `count` 个物品，替换方块。数量默认为 1 |
+| `smp3:anvil/block_smash` | 方块 `input` | 替换铁砧正下方的方块 |
 
-- [x] 根除了 DailyQuests 第三方 mod
+材料可填写 ID 或以 `#` 开头的标签。产物 `result` 填写方块 ID。要修改内置配方，在数据包中按[原路径](src/main/resources/data/smp3/recipe/anvil)放置同名 JSON 文件，再执行 `/reload`。
 
-- [x] 代码结构重构
-- [x] 商店和时区逻辑修复
-- [x] 签到和成就奖励
-
-- [x] 每日任务需求
-
-- [x] 商店可配置
-- [x] 每日任务、商店 GUI 重构
-- [x] 公告栏和游戏内发布
-- [x] 文档补充
-
-- [x] Gacha 合入
-
+感谢 [AnvilCraft](https://github.com/Anvil-Dev/AnvilCraft) 提供的灵感。
 
 ## 构建与测试
 

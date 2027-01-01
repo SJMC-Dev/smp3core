@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import club.sjmc.smp3.advancement.AdvancementModule;
+import club.sjmc.smp3.anvil.AnvilModule;
 import club.sjmc.smp3.config.ServerConfig;
 import club.sjmc.smp3.daily.DailyQuestModule;
 import club.sjmc.smp3.daily.ui.DailyQuestCommand;
@@ -62,6 +63,7 @@ public final class Smp3Core implements ModInitializer {
 			}
 		});
 		Smp3Items.init();
+		AnvilModule.register();
 		ShopModule.register();
 		SignModule.register();
 		AdvancementModule.register();

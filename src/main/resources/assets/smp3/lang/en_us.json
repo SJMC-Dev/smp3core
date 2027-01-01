@@ -25,5 +25,9 @@
   "item.smp3.ticket_ten": "Ten-Draw Gacha Ticket",
   "tooltip.smp3.ticket.usage": "Throw into a gacha pool to use",
   "tooltip.smp3.ticket.ten_guarantee": "The final draw guarantees A tier or above",
-  "block.smp3.nether_reactor_core": "Nether Reactor Core"
+  "block.smp3.nether_reactor_core": "Nether Reactor Core",
+  "category.smp3.anvil/block_smash": "Block Smashing",
+  "category.smp3.anvil/compaction": "Block Compaction",
+  "category.smp3.anvil/daub": "Block Daubing",
+  "category.smp3.anvil/item_inject": "Item Injection"
 }

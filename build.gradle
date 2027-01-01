@@ -21,6 +21,10 @@ loom {
 
 repositories {
 	exclusiveContent {
+		forRepository { maven { url = 'https://maven.blamejared.com/' } }
+		filter { includeGroup 'mezz.jei' }
+	}
+	exclusiveContent {
 		forRepository { maven { url = 'https://api.modrinth.com/maven' } }
 		filter { includeGroup 'maven.modrinth' }
 	}
@@ -34,6 +38,7 @@ repositories {
 }
 
 dependencies {
+	clientCompileOnly 'mezz.jei:jei-26.3-fabric-api:31.15.0.75'
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
