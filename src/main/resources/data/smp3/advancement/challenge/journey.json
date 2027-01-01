@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/chain",
+  "display": {"icon": {"id": "minecraft:arrow"}, "title": "一支穿云箭", "description": "让同一支箭穿越三个维度，最后击中自己", "frame": "challenge"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

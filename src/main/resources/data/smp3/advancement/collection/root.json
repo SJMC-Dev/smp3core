@@ -1,0 +1,6 @@
+{
+  "display": {"icon": {"id": "minecraft:chest"}, "title": "收集", "description": "珍藏旅途中的发现", "background": "minecraft:gui/advancements/backgrounds/stone", "show_toast": false, "announce_to_chat": false},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

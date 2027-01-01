@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "smp3:christmas"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "smp3:christmas"
+      }
+    ]
+  }
+}

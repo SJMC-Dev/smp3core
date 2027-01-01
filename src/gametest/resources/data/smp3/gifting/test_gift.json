@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:dirt",
+  "customData": { "smp3": "test_gift" },
+  "senderMessage": "Sent to {recipient}",
+  "recipientMessage": "Received from {sender}",
+  "particle": "minecraft:heart"
+}

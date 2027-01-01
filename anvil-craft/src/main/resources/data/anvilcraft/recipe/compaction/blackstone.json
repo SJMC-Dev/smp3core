@@ -1,6 +1,0 @@
-{
-  "type": "anvilcraft:compaction",
-  "input_a": "minecraft:basalt",
-  "input_b": "minecraft:basalt",
-  "result": "minecraft:blackstone"
-}

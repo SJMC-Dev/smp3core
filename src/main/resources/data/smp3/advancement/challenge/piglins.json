@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/raid",
+  "display": {"icon": {"id": "minecraft:porkchop"}, "title": "两小无猜", "description": "见证三只幼年猪灵叠在幼年疣猪兽上", "frame": "challenge"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

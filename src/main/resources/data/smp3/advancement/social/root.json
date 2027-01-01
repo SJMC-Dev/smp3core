@@ -1,0 +1,6 @@
+{
+  "display": {"icon": {"id": "minecraft:oak_boat"}, "title": "众乐乐", "description": "和朋友一起踏上旅途", "background": "minecraft:gui/advancements/backgrounds/husbandry", "show_toast": false, "announce_to_chat": false},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

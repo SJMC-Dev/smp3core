@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/chain",
+  "display": {"icon": {"id": "minecraft:netherite_boots"}, "title": "降落，但是没伞", "description": "下坠 4509 格并生还", "frame": "challenge"},
+  "criteria": {
+    "fall": {"trigger": "minecraft:fall_from_height", "conditions": {"distance": {"y": {"min": 4509}}}}
+  }
+}

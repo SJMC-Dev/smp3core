@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/root",
+  "display": {"icon": {"id": "minecraft:tnt"}, "title": "链式反应", "description": "点燃 TNT，借助硫方怪引发连续三次爆炸"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/freeze",
+  "display": {"icon": {"id": "minecraft:red_bed"}, "title": "建议你谨慎行事", "description": "在末地放下床，然后右键它……", "hidden": true},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

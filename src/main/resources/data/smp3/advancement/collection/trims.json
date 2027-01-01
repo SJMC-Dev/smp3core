@@ -1,0 +1,24 @@
+{
+  "parent": "smp3:collection/wardrobe",
+  "display": {"icon": {"id": "minecraft:flow_armor_trim_smithing_template"}, "title": "鬼斧神工", "description": "在锻造台使用全部 18 种纹饰", "frame": "challenge"},
+  "criteria": {
+    "bolt_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:bolt_armor_trim_smithing_template_smithing_trim"}},
+    "coast_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:coast_armor_trim_smithing_template_smithing_trim"}},
+    "dune_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:dune_armor_trim_smithing_template_smithing_trim"}},
+    "eye_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:eye_armor_trim_smithing_template_smithing_trim"}},
+    "flow_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:flow_armor_trim_smithing_template_smithing_trim"}},
+    "host_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:host_armor_trim_smithing_template_smithing_trim"}},
+    "raiser_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:raiser_armor_trim_smithing_template_smithing_trim"}},
+    "rib_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:rib_armor_trim_smithing_template_smithing_trim"}},
+    "sentry_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:sentry_armor_trim_smithing_template_smithing_trim"}},
+    "shaper_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:shaper_armor_trim_smithing_template_smithing_trim"}},
+    "silence_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:silence_armor_trim_smithing_template_smithing_trim"}},
+    "snout_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:snout_armor_trim_smithing_template_smithing_trim"}},
+    "spire_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:spire_armor_trim_smithing_template_smithing_trim"}},
+    "tide_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:tide_armor_trim_smithing_template_smithing_trim"}},
+    "vex_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:vex_armor_trim_smithing_template_smithing_trim"}},
+    "ward_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:ward_armor_trim_smithing_template_smithing_trim"}},
+    "wayfinder_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:wayfinder_armor_trim_smithing_template_smithing_trim"}},
+    "wild_armor_trim_smithing_template": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipes": "minecraft:wild_armor_trim_smithing_template_smithing_trim"}}
+  }
+}

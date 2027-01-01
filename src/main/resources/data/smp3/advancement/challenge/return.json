@@ -1,0 +1,41 @@
+{
+  "parent": "smp3:challenge/damage",
+  "display": {"icon": {"id": "minecraft:fire_charge"}, "title": "再度见鬼", "description": "完成“见鬼去吧”后，再次反弹火球击败恶魂"},
+  "criteria": {
+    "killed_ghast": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "minecraft:ghast"
+          }
+        },
+        "killing_blow": {
+          "direct_entity": {
+            "minecraft:entity_type": "minecraft:fireball"
+          },
+          "tags": [
+            {
+              "expected": true,
+              "id": "#minecraft:is_projectile"
+            }
+          ]
+        },
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:type_specific/player": {
+              "advancements": {
+                "minecraft:nether/return_to_sender": true,
+                "smp3:challenge/damage": true
+              }
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  }
+}

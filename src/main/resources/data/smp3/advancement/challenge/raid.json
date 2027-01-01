@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/poppy",
+  "display": {"icon": {"id": "minecraft:goat_horn"}, "title": "反攻的号角", "description": "在袭击中吹响山羊角"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

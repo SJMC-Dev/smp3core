@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/root",
+  "display": {"icon": {"id": "minecraft:carrot_on_a_stick"}, "title": "当猪飞的时候", "description": "骑着猪从悬崖上飞下"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

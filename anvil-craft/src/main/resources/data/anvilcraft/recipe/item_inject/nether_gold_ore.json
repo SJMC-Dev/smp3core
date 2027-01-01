@@ -1,7 +1,0 @@
-{
-  "type": "anvilcraft:item_inject",
-  "ingredient": "minecraft:gold_ingot",
-  "count": 2,
-  "target": "minecraft:netherrack",
-  "result": "minecraft:nether_gold_ore"
-}

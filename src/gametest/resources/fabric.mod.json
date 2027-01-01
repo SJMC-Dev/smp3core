@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "smp3-tests",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["club.sjmc.smp3.FeatureChecks"],
+    "fabric-gametest": [
+      "club.sjmc.smp3.anvil.AnvilGameTest",
+      "club.sjmc.smp3.daily.DailyQuestGameTest",
+      "club.sjmc.smp3.watchdog.WatchdogGameTest",
+      "club.sjmc.smp3.watchdog.WatchdogRuntimeTest"
+    ],
+    "fabric-client-gametest": [
+      "club.sjmc.smp3.ui.QuestHudClientGameTest"
+    ]
+  },
+  "depends": {
+    "smp3": "*"
+  },
+  "mixins": [
+    "smp3-tests.mixins.json"
+  ]
+}

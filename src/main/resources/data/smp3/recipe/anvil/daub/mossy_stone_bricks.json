@@ -1,0 +1,6 @@
+{
+  "type": "smp3:anvil/daub",
+  "medium": "minecraft:moss_block",
+  "target": "minecraft:stone_bricks",
+  "result": "minecraft:mossy_stone_bricks"
+}

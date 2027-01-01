@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:collection/root",
+  "display": {"icon": {"id": "minecraft:minecart"}, "title": "永远在路上", "description": "乘坐矿车累计移动 100000 格", "frame": "challenge"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}

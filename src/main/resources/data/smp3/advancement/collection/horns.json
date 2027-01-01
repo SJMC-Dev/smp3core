@@ -1,0 +1,14 @@
+{
+  "parent": "smp3:collection/records",
+  "display": {"icon": {"id": "minecraft:goat_horn"}, "title": "角声满天", "description": "获得全部 8 种山羊角", "frame": "challenge"},
+  "criteria": {
+    "admire_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:admire_goat_horn"}}]}},
+    "call_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:call_goat_horn"}}]}},
+    "dream_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:dream_goat_horn"}}]}},
+    "feel_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:feel_goat_horn"}}]}},
+    "ponder_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:ponder_goat_horn"}}]}},
+    "seek_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:seek_goat_horn"}}]}},
+    "sing_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:sing_goat_horn"}}]}},
+    "yearn_goat_horn": {"trigger": "minecraft:inventory_changed", "conditions": {"items": [{"items": "minecraft:goat_horn", "components": {"minecraft:instrument": "minecraft:yearn_goat_horn"}}]}}
+  }
+}

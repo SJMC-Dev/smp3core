@@ -1,0 +1,29 @@
+{
+  "parent": "smp3:challenge/ghast",
+  "display": {"icon": {"id": "minecraft:oak_boat"}, "title": "叠罗汉", "description": "骑上叠在矿车、船和另一只炽足兽上的炽足兽", "frame": "challenge"},
+  "criteria": {
+    "stack": {
+      "trigger": "minecraft:started_riding",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:vehicle": {
+              "minecraft:entity_type": "minecraft:strider",
+              "minecraft:vehicle": {
+                "minecraft:entity_type": "minecraft:strider",
+                "minecraft:vehicle": {
+                  "minecraft:entity_type": "#minecraft:boat",
+                  "minecraft:vehicle": {
+                    "minecraft:entity_type": "minecraft:minecart"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

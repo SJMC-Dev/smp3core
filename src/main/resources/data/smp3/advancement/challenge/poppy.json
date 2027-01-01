@@ -1,0 +1,7 @@
+{
+  "parent": "smp3:challenge/root",
+  "display": {"icon": {"id": "minecraft:poppy"}, "title": "送你一朵小红花", "description": "见证铁傀儡将虞美人送给铜傀儡"},
+  "criteria": {
+    "done": {"trigger": "minecraft:impossible"}
+  }
+}
